@@ -60,7 +60,8 @@ const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), e
 ```
 
 [examples/hello](examples/hello/index.html) is the whole program with light and shadow,
-[examples/forest](examples/forest) the path tracer from the picture. `npm start` serves both.
+[examples/forest](examples/forest) the path tracer from the picture, with a denoiser that keeps it calm while you walk.
+`npm start` serves both.
 
 ### With three.js
 
