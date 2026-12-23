@@ -1,0 +1,1020 @@
+{
+ "adapter": {
+  "vendor": "nvidia",
+  "architecture": "blackwell",
+  "description": ""
+ },
+ "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+ "tables": [
+  {
+   "scene": "Dragon with cloth",
+   "triangles": 134995,
+   "hit": [
+    0.539,
+    0.102,
+    0.015
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      0.132,
+      0.251,
+      0.122
+     ],
+     "rate": [
+      7973,
+      4181,
+      8583
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 106,
+     "oneThreadMs": 187,
+     "nodeMB": 1.2,
+     "MB": 7.7
+    },
+    {
+     "name": "widebvh, watertight: false",
+     "ms": [
+      0.115,
+      0.236,
+      0.116
+     ],
+     "rate": [
+      9107,
+      4439,
+      9010
+     ],
+     "differs": [
+      7,
+      1,
+      0
+     ],
+     "buildMs": 106,
+     "oneThreadMs": 187,
+     "nodeMB": 1.2,
+     "MB": 7.7
+    },
+    {
+     "name": "@pmndrs/bvh, quantized folded",
+     "ms": [
+      0.221,
+      0.5,
+      0.237
+     ],
+     "rate": [
+      4755,
+      2099,
+      4422
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 69,
+     "nodeMB": 2.4,
+     "MB": 8.8
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8",
+     "ms": [
+      0.185,
+      0.435,
+      0.175
+     ],
+     "rate": [
+      5664,
+      2411,
+      6004
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 126,
+     "nodeMB": 1,
+     "MB": 7.5
+    },
+    {
+     "name": "@pmndrs/bvh, quantized (default)",
+     "ms": [
+      0.235,
+      0.529,
+      0.261
+     ],
+     "rate": [
+      4462,
+      1984,
+      4011
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 61,
+     "nodeMB": 2.4,
+     "MB": 8.8
+    },
+    {
+     "name": "@pmndrs/bvh, f32",
+     "ms": [
+      0.215,
+      0.441,
+      0.246
+     ],
+     "rate": [
+      4880,
+      2379,
+      4268
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 57,
+     "nodeMB": 4.7,
+     "MB": 11.2
+    },
+    {
+     "name": "@pmndrs/bvh, bvh4",
+     "ms": [
+      0.203,
+      0.456,
+      0.224
+     ],
+     "rate": [
+      5164,
+      2299,
+      4678
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 100,
+     "nodeMB": 1.9,
+     "MB": 8.4
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8 folded",
+     "ms": [
+      0.177,
+      0.413,
+      0.168
+     ],
+     "rate": [
+      5927,
+      2540,
+      6255
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 111,
+     "nodeMB": 1,
+     "MB": 7.5
+    },
+    {
+     "name": "three-mesh-bvh/webgpu",
+     "ms": [
+      0.271,
+      0.696,
+      0.299
+     ],
+     "rate": [
+      3870,
+      1507,
+      3508
+     ],
+     "differs": [
+      1,
+      2,
+      0
+     ],
+     "buildMs": 157,
+     "nodeMB": 2.5,
+     "MB": 10.6
+    }
+   ]
+  },
+  {
+   "scene": "Sponza",
+   "triangles": 262267,
+   "hit": [
+    0.962,
+    0.929,
+    0.833
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      0.421,
+      0.906,
+      0.246
+     ],
+     "rate": [
+      2493,
+      1158,
+      4261
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 146,
+     "oneThreadMs": 336,
+     "nodeMB": 2.2,
+     "MB": 14.8
+    },
+    {
+     "name": "widebvh, watertight: false",
+     "ms": [
+      0.394,
+      0.817,
+      0.239
+     ],
+     "rate": [
+      2662,
+      1283,
+      4383
+     ],
+     "differs": [
+      5,
+      6,
+      0
+     ],
+     "buildMs": 146,
+     "oneThreadMs": 336,
+     "nodeMB": 2.2,
+     "MB": 14.8
+    },
+    {
+     "name": "@pmndrs/bvh, quantized folded",
+     "ms": [
+      0.644,
+      1.721,
+      0.406
+     ],
+     "rate": [
+      1629,
+      609,
+      2585
+     ],
+     "differs": [
+      0,
+      15,
+      0
+     ],
+     "buildMs": 106,
+     "nodeMB": 4.2,
+     "MB": 16.8
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8",
+     "ms": [
+      0.589,
+      1.447,
+      0.299
+     ],
+     "rate": [
+      1780,
+      725,
+      3506
+     ],
+     "differs": [
+      0,
+      15,
+      0
+     ],
+     "buildMs": 213,
+     "nodeMB": 2,
+     "MB": 14.6
+    },
+    {
+     "name": "@pmndrs/bvh, quantized (default)",
+     "ms": [
+      0.688,
+      1.794,
+      0.49
+     ],
+     "rate": [
+      1525,
+      584,
+      2140
+     ],
+     "differs": [
+      0,
+      15,
+      0
+     ],
+     "buildMs": 101,
+     "nodeMB": 4.2,
+     "MB": 16.8
+    },
+    {
+     "name": "@pmndrs/bvh, f32",
+     "ms": [
+      0.595,
+      1.613,
+      0.438
+     ],
+     "rate": [
+      1763,
+      650,
+      2396
+     ],
+     "differs": [
+      0,
+      15,
+      0
+     ],
+     "buildMs": 119,
+     "nodeMB": 8.4,
+     "MB": 21
+    },
+    {
+     "name": "@pmndrs/bvh, bvh4",
+     "ms": [
+      0.595,
+      1.572,
+      0.375
+     ],
+     "rate": [
+      1761,
+      667,
+      2795
+     ],
+     "differs": [
+      0,
+      15,
+      0
+     ],
+     "buildMs": 177,
+     "nodeMB": 3.4,
+     "MB": 16
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8 folded",
+     "ms": [
+      0.55,
+      1.379,
+      0.283
+     ],
+     "rate": [
+      1907,
+      760,
+      3702
+     ],
+     "differs": [
+      0,
+      15,
+      0
+     ],
+     "buildMs": 209,
+     "nodeMB": 2,
+     "MB": 14.6
+    },
+    {
+     "name": "three-mesh-bvh/webgpu",
+     "ms": [
+      1.079,
+      3.045,
+      0.815
+     ],
+     "rate": [
+      972,
+      344,
+      1287
+     ],
+     "differs": [
+      0,
+      29,
+      1
+     ],
+     "buildMs": 303,
+     "nodeMB": 4.8,
+     "MB": 20.5
+    }
+   ]
+  },
+  {
+   "scene": "Wood",
+   "triangles": 2397200,
+   "hit": [
+    0.799,
+    0.579,
+    0.493
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      0.626,
+      1.168,
+      0.327
+     ],
+     "rate": [
+      1675,
+      898,
+      3209
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 833,
+     "oneThreadMs": 3660,
+     "nodeMB": 26.8,
+     "MB": 141.9
+    },
+    {
+     "name": "widebvh, watertight: false",
+     "ms": [
+      0.618,
+      1.127,
+      0.31
+     ],
+     "rate": [
+      1697,
+      931,
+      3384
+     ],
+     "differs": [
+      5,
+      4,
+      1
+     ],
+     "buildMs": 833,
+     "oneThreadMs": 3660,
+     "nodeMB": 26.8,
+     "MB": 141.9
+    },
+    {
+     "name": "@pmndrs/bvh, quantized folded",
+     "ms": [
+      1.126,
+      2.66,
+      0.857
+     ],
+     "rate": [
+      931,
+      394,
+      1224
+     ],
+     "differs": [
+      3,
+      3,
+      0
+     ],
+     "buildMs": 1063,
+     "nodeMB": 61.4,
+     "MB": 176.4
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8",
+     "ms": [
+      1.042,
+      2.294,
+      0.566
+     ],
+     "rate": [
+      1006,
+      457,
+      1851
+     ],
+     "differs": [
+      3,
+      3,
+      0
+     ],
+     "buildMs": 1825,
+     "nodeMB": 16.9,
+     "MB": 131.9
+    },
+    {
+     "name": "@pmndrs/bvh, quantized (default)",
+     "ms": [
+      1.205,
+      2.832,
+      0.816
+     ],
+     "rate": [
+      870,
+      370,
+      1286
+     ],
+     "differs": [
+      3,
+      3,
+      0
+     ],
+     "buildMs": 1002,
+     "nodeMB": 61.4,
+     "MB": 176.4
+    },
+    {
+     "name": "@pmndrs/bvh, f32",
+     "ms": [
+      0.99,
+      2.426,
+      0.737
+     ],
+     "rate": [
+      1059,
+      432,
+      1423
+     ],
+     "differs": [
+      3,
+      3,
+      0
+     ],
+     "buildMs": 1050,
+     "nodeMB": 122.7,
+     "MB": 237.8
+    },
+    {
+     "name": "@pmndrs/bvh, bvh4",
+     "ms": [
+      0.95,
+      2.196,
+      0.653
+     ],
+     "rate": [
+      1104,
+      478,
+      1606
+     ],
+     "differs": [
+      3,
+      3,
+      0
+     ],
+     "buildMs": 1556,
+     "nodeMB": 51.4,
+     "MB": 166.4
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8 folded",
+     "ms": [
+      0.966,
+      2.17,
+      0.538
+     ],
+     "rate": [
+      1085,
+      483,
+      1949
+     ],
+     "differs": [
+      3,
+      3,
+      0
+     ],
+     "buildMs": 1704,
+     "nodeMB": 16.9,
+     "MB": 131.9
+    },
+    {
+     "name": "three-mesh-bvh/webgpu",
+     "ms": [
+      1.588,
+      4.448,
+      1.101
+     ],
+     "rate": [
+      660,
+      236,
+      952
+     ],
+     "differs": [
+      3,
+      60,
+      16
+     ],
+     "buildMs": 2631,
+     "nodeMB": 44.1,
+     "MB": 187.9
+    }
+   ]
+  },
+  {
+   "scene": "Random triangles",
+   "triangles": 1000000,
+   "hit": [
+    1,
+    1,
+    1
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      0.889,
+      1.844,
+      0.328
+     ],
+     "rate": [
+      1180,
+      569,
+      3199
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 415,
+     "oneThreadMs": 1685,
+     "nodeMB": 12.3,
+     "MB": 60.3
+    },
+    {
+     "name": "widebvh, watertight: false",
+     "ms": [
+      0.846,
+      1.719,
+      0.319
+     ],
+     "rate": [
+      1240,
+      610,
+      3292
+     ],
+     "differs": [
+      0,
+      1,
+      0
+     ],
+     "buildMs": 415,
+     "oneThreadMs": 1685,
+     "nodeMB": 12.3,
+     "MB": 60.3
+    },
+    {
+     "name": "@pmndrs/bvh, quantized folded",
+     "ms": [
+      1.163,
+      7.122,
+      0.632
+     ],
+     "rate": [
+      901,
+      147,
+      1660
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 505,
+     "nodeMB": 28.2,
+     "MB": 76.2
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8",
+     "ms": [
+      1.238,
+      3.332,
+      0.454
+     ],
+     "rate": [
+      847,
+      315,
+      2310
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 805,
+     "nodeMB": 7.5,
+     "MB": 55.5
+    },
+    {
+     "name": "@pmndrs/bvh, quantized (default)",
+     "ms": [
+      1.274,
+      7.282,
+      0.277
+     ],
+     "rate": [
+      823,
+      144,
+      3787
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 462,
+     "nodeMB": 28.2,
+     "MB": 76.2
+    },
+    {
+     "name": "@pmndrs/bvh, f32",
+     "ms": [
+      1.101,
+      7.064,
+      0.249
+     ],
+     "rate": [
+      952,
+      148,
+      4215
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 458,
+     "nodeMB": 56.4,
+     "MB": 104.4
+    },
+    {
+     "name": "@pmndrs/bvh, bvh4",
+     "ms": [
+      1.702,
+      4.319,
+      0.505
+     ],
+     "rate": [
+      616,
+      243,
+      2075
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 746,
+     "nodeMB": 24,
+     "MB": 72
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8 folded",
+     "ms": [
+      1.124,
+      3.161,
+      0.419
+     ],
+     "rate": [
+      933,
+      332,
+      2503
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 850,
+     "nodeMB": 7.5,
+     "MB": 55.5
+    },
+    {
+     "name": "three-mesh-bvh/webgpu",
+     "ms": [
+      2.532,
+      9.004,
+      0.888
+     ],
+     "rate": [
+      414,
+      116,
+      1181
+     ],
+     "differs": [
+      3,
+      3,
+      0
+     ],
+     "buildMs": 1100,
+     "nodeMB": 18.9,
+     "MB": 78.9
+    }
+   ]
+  },
+  {
+   "scene": "Forest, instanced",
+   "triangles": 3007492528,
+   "hit": [
+    0.995,
+    0.978,
+    0.971
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      3.877,
+      7.245,
+      2.669
+     ],
+     "rate": [
+      270,
+      145,
+      393
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 929,
+     "oneThreadMs": 1242,
+     "nodeMB": 19.7,
+     "MB": 68.4
+    },
+    {
+     "name": "widebvh, watertight: false",
+     "ms": [
+      3.673,
+      6.953,
+      2.509
+     ],
+     "rate": [
+      285,
+      151,
+      418
+     ],
+     "differs": [
+      29,
+      15,
+      3
+     ],
+     "buildMs": 929,
+     "oneThreadMs": 1242,
+     "nodeMB": 19.7,
+     "MB": 68.4
+    },
+    {
+     "name": "@pmndrs/bvh, quantized folded",
+     "ms": [
+      9.636,
+      15.5,
+      6.164
+     ],
+     "rate": [
+      109,
+      68,
+      170
+     ],
+     "differs": [
+      105,
+      526,
+      3
+     ],
+     "buildMs": 450,
+     "nodeMB": 18.4,
+     "MB": 75.8
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8",
+     "ms": [
+      5.876,
+      24.3,
+      5.639
+     ],
+     "rate": [
+      178,
+      43,
+      186
+     ],
+     "differs": [
+      105,
+      526,
+      3
+     ],
+     "buildMs": 747,
+     "nodeMB": 8,
+     "MB": 65.4
+    },
+    {
+     "name": "@pmndrs/bvh, quantized (default)",
+     "ms": [
+      9.506,
+      15.3,
+      6.017
+     ],
+     "rate": [
+      110,
+      68,
+      174
+     ],
+     "differs": [
+      105,
+      526,
+      3
+     ],
+     "buildMs": 471,
+     "nodeMB": 18.4,
+     "MB": 75.8
+    },
+    {
+     "name": "@pmndrs/bvh, f32",
+     "ms": [
+      8.517,
+      13.1,
+      5.654
+     ],
+     "rate": [
+      123,
+      80,
+      185
+     ],
+     "differs": [
+      105,
+      526,
+      3
+     ],
+     "buildMs": 390,
+     "nodeMB": 36.9,
+     "MB": 94.3
+    },
+    {
+     "name": "@pmndrs/bvh, bvh4",
+     "ms": [
+      6.529,
+      24.9,
+      5.711
+     ],
+     "rate": [
+      161,
+      42,
+      184
+     ],
+     "differs": [
+      105,
+      526,
+      3
+     ],
+     "buildMs": 594,
+     "nodeMB": 15.3,
+     "MB": 72.7
+    },
+    {
+     "name": "@pmndrs/bvh, cwbvh8 folded",
+     "ms": [
+      5.483,
+      22.7,
+      5.331
+     ],
+     "rate": [
+      191,
+      46,
+      197
+     ],
+     "differs": [
+      105,
+      526,
+      3
+     ],
+     "buildMs": 754,
+     "nodeMB": 8,
+     "MB": 65.4
+    },
+    {
+     "name": "three-mesh-bvh/webgpu",
+     "ms": [
+      7.832,
+      14.6,
+      6.037
+     ],
+     "rate": [
+      134,
+      72,
+      174
+     ],
+     "differs": [
+      108,
+      5629,
+      90
+     ],
+     "buildMs": 1242,
+     "nodeMB": 26.2,
+     "MB": 96.8
+    }
+   ]
+  }
+ ]
+}

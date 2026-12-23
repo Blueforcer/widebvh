@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>widebvh: forest</title>
+<meta name="description" content="More than a billion triangles, path traced in the browser with WebGPU compute shaders.">
+<style>
+  html, body { margin: 0; height: 100%; background: #0d110c; overflow: hidden; color: #e9ede2; font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace }
+  canvas { width: 100vw; height: 100vh; display: block; touch-action: none; cursor: grab } canvas:active { cursor: grabbing }
+  dl { position: fixed; left: 0; bottom: 0; margin: 0; padding: 14px 18px; display: grid; grid-template-columns: auto auto; gap: 0 14px; background: #0d110cb8; opacity: 0; transition: opacity .4s; pointer-events: none } dt { opacity: .65 } dd { margin: 0; font-variant-numeric: tabular-nums }
+  nav { position: fixed; right: 0; bottom: 0; padding: 14px 18px; background: #0d110cb8; opacity: 0; transition: opacity .4s } a { color: inherit }
+  #state { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; pointer-events: none } .ready #state { display: none } .ready dl, .ready nav { opacity: 1 } .bare dl, .bare nav { display: none !important }
+  @media (max-width: 640px) { nav { display: none } } @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+<canvas id="screen" aria-label="Path traced forest"></canvas><p id="state" role="status">Loading</p>
+<dl><dt>Triangles</dt><dd id="triangles"></dd><dt>Instances</dt><dd id="instances"></dd><dt>Memory</dt><dd id="memory"></dd><dt>Build</dt><dd id="build"></dd><dt>Rays</dt><dd id="speed"></dd><dt>Samples</dt><dd id="samples"></dd></dl>
+<nav>Drag: look &nbsp; WASD: walk &nbsp; QE: height &nbsp; Shift: fast &nbsp; H: hide &nbsp; <a href="https://github.com/Blueforcer/widebvh">Source</a></nav>
+<script type="module" src="main.js"></script>
+</html>

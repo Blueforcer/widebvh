@@ -1,0 +1,27 @@
+{
+  "name": "widebvh",
+  "version": "0.1.0",
+  "description": "Fast ray tracing in WebGPU compute shaders: 8-wide compressed BVH, multithreaded builder, watertight WGSL traversal, instancing. No dependencies.",
+  "keywords": ["webgpu", "wgsl", "ray-tracing", "raytracing", "path-tracing", "bvh", "cwbvh", "acceleration-structure", "raycast", "three.js"],
+  "homepage": "https://github.com/Blueforcer/widebvh#readme",
+  "bugs": "https://github.com/Blueforcer/widebvh/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/Blueforcer/widebvh.git" },
+  "license": "MIT",
+  "author": "Blueforcer",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./src/index.js" },
+    "./node": { "types": "./node.d.ts", "default": "./src/node.js" }
+  },
+  "types": "./index.d.ts",
+  "files": ["src", "index.d.ts", "node.d.ts", "docs/format.md", "CHANGELOG.md"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/tree.test.js test/gpu.test.js",
+    "test:tree": "node --test test/tree.test.js",
+    "test:gpu": "node --test test/gpu.test.js",
+    "start": "node examples/serve.mjs",
+    "bench": "node bench/run.mjs"
+  }
+}

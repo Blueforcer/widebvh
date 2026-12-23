@@ -1,0 +1,211 @@
+<p align="center">
+  <a href="https://blueforcer.github.io/widebvh/examples/forest/"><img src="docs/images/forest.jpg" alt="A forest at sunrise, path traced: ferns and grass in the foreground, light falling through mist between the trees"></a>
+</p>
+
+<h1 align="center">widebvh</h1>
+
+<p align="center"><b>Fast ray tracing in WebGPU compute shaders.</b><br>Three billion triangles in the picture above, 68 MB, traced in the browser. <a href="https://blueforcer.github.io/widebvh/examples/forest/">Open the demo</a></p>
+
+<p align="center">
+  <a href="https://github.com/Blueforcer/widebvh/actions/workflows/test.yml"><img src="https://github.com/Blueforcer/widebvh/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/dependencies-0-blue" alt="No dependencies">
+</p>
+
+WebGPU has no hardware ray tracing. widebvh gives your compute shaders the next best thing: it builds a tree over your
+triangles and hands you two WGSL functions, `bvhClosest(ray)` and `bvhAny(ray)`. What you do with them is up to you:
+path tracing, shadows, reflections, ambient occlusion, light baking, line of sight, sound.
+
+* **Fast.** 1.5 to 1.9 times the bounce rays of the fastest other WebGPU library
+  [in every scene measured](#how-fast-is-it), on a large card and on a tiny integrated one.
+* **Quick to build.** 2.4 million triangles in 0.8 seconds. The work is spread over web workers, without special headers,
+  and the page itself pauses for no more than about a tenth of a second.
+* **Watertight.** No ray slips through between two triangles that share an edge.
+* **Small in memory.** About 11 bytes per triangle for the tree, plus 48 for its corners.
+* **Instances** with any matrix, moved every frame, near ones visited first. **Refit** for meshes that deform.
+* **Independent.** Plain JavaScript modules and WGSL. No dependencies, no build step, no WebAssembly, no optional GPU
+  features. Works next to three.js, Babylon.js or your own engine.
+
+## Getting started
+
+```sh
+npm install github:Blueforcer/widebvh
+```
+
+```js
+import { buildMesh, BvhScene, requiredLimits } from 'widebvh';
+
+// 1. Build the tree. Positions and indices as in three.js or glTF
+const mesh = await buildMesh({ positions, indices });
+
+// 2. Upload it
+const adapter = await navigator.gpu.requestAdapter();
+const device = await adapter.requestDevice({ requiredLimits: requiredLimits(adapter) });
+const scene = new BvhScene(device, { meshes: [mesh] });
+
+// 3. Trace rays in your own shader
+const module = device.createShaderModule({ code: scene.wgsl() + /* wgsl */`
+  @group(1) @binding(0) var picture: texture_storage_2d<rgba8unorm, write>;
+
+  @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+    let uv = (vec2f(id.xy) + 0.5) / 512.0 - 1.0;
+    let ray = BvhRay(vec3f(0.0, 0.0, 3.0), 0.0, normalize(vec3f(uv.x, -uv.y, -2.0)), 1e30);
+    let hit = bvhClosest(ray);
+    let color = select(vec3f(0.0), bvhNormal(hit) * 0.5 + 0.5, hit.triangle != BVH_MISS);
+    textureStore(picture, id.xy, vec4f(color, 1.0));
+  }` });
+
+const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module } });
+const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: scene.bindEntries() });
+```
+
+[examples/hello](examples/hello/index.html) is the whole program with light and shadow,
+[examples/forest](examples/forest) the path tracer from the picture. `npm start` serves both.
+
+### With three.js
+
+```js
+const { position } = geometry.attributes;
+const mesh = await buildMesh({ positions: position.array, indices: geometry.index?.array });
+```
+
+For interleaved attributes pass `stride` and `offset`. The matrices of `setInstances` have the layout of `Matrix4.elements`.
+
+## In the shader
+
+```wgsl
+struct BvhRay { origin: vec3f, tMin: f32, direction: vec3f, tMax: f32 }
+struct BvhHit { t: f32, u: f32, v: f32, triangle: u32, instance: u32, place: u32, instancePlace: u32 }
+
+fn bvhClosest(ray: BvhRay) -> BvhHit   // nearest hit, hit.triangle is BVH_MISS if there is none
+fn bvhAny(ray: BvhRay) -> bool         // is anything in the way? Faster, for shadows
+fn bvhNormal(hit: BvhHit) -> vec3f     // unit normal of the triangle in the world
+```
+
+`hit.triangle` is the number of the triangle in your own data, `hit.u` and `hit.v` are the weights of its second and
+third corner. With them you fetch and blend whatever you need, for example a normal:
+
+```wgsl
+let i = vec3u(indices[hit.triangle * 3], indices[hit.triangle * 3 + 1], indices[hit.triangle * 3 + 2]);
+let n = normalize(normals[i.x] * (1.0 - hit.u - hit.v) + normals[i.y] * hit.u + normals[i.z] * hit.v);
+```
+
+The direction does not have to be a unit vector; `t` counts in lengths of it. Scenes with instances take a mask as a
+second argument: `bvhClosest(ray, 0xffffffffu)`.
+
+`scene.wgsl(options)` adapts the text to your needs:
+
+| Option | Default | |
+|---|---|---|
+| `group`, `binding` | `0`, `0` | Bind group and first of the two bindings |
+| `prefix` | `'bvh'` | Start of all names. With another one several scenes fit into one shader |
+| `cull` | `'none'` | `'back'` or `'front'` skips triangles seen from that side |
+| `accept` | | Name of a WGSL function that may refuse a hit, for leaves and fences |
+| `watertight` | `true` | `false` is 4 to 19 % faster for bounce rays, but now and then a ray slips through an edge |
+
+```js
+scene.wgsl({ accept: 'opaque' }) + `
+  fn opaque(triangle: u32, instance: u32, u: f32, v: f32) -> bool { return alphaAt(triangle, u, v) > 0.5; }`
+```
+
+## Many objects, moving objects
+
+```js
+const scene = new BvhScene(device, { meshes: [tree, rock], maxInstances: 10000 });
+scene.setInstances([
+  { mesh: 0, matrix: treeMatrix },
+  { mesh: 1, matrix: rockMatrix, id: 42, mask: 0b01 },
+]);
+```
+
+Every mesh is stored once, no matter how often it appears. Call `setInstances` whenever something moves; `id` comes
+back as `hit.instance`, and rays only see instances that share a bit with their mask.
+
+A mesh that changes its shape but not its triangles can keep its tree:
+
+```js
+refitMesh(mesh, { positions: moved, indices });
+scene.updateMesh(0, mesh);
+```
+
+That is many times faster than a build. The more the shape changes the slower the rays get, so rebuild now and then.
+
+## In JavaScript
+
+| | |
+|---|---|
+| `buildMesh(geometry, options)` | Tree over triangles. Promise, or the result at once with `workers: 0` |
+| `buildBVH(bounds, count, options)` | Tree over any boxes: spheres, curves, particles. `order` tells you which primitive went where |
+| `refitMesh(mesh, geometry)` | Same tree, new corners |
+| `raycast(mesh, origin, direction, tMin, tMax)` | One ray on the processor, for picking |
+| `new BvhScene(device, { meshes, maxInstances })` | The buffers, `wgsl()`, `bindEntries()`, `layoutEntries()`, `setInstances()`, `updateMesh()`, `destroy()` |
+| `traversalWGSL(options)` | Only the shader text, for buffers of your own |
+| `requiredLimits(adapter)` | Ask for these, otherwise a buffer ends at 128 MB, or about 2.7 million triangles |
+
+[index.d.ts](index.d.ts) describes every option, [docs/format.md](docs/format.md) every bit in the buffers.
+
+**Node.** Trees can be built ahead of time: `buildMesh(geometry, { createWorker: createNodeWorker })` with
+`import { createNodeWorker } from 'widebvh/node'`. Save `nodes` and `triangles` and load them as they are.
+
+**Content security policy.** Workers start from a blob. If your page forbids that, serve the text of `workerSource()`
+as a file and pass `createWorker: () => new Worker('/widebvh-worker.js')`, or build with `workers: 0`.
+
+## How fast is it?
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-dark.svg">
+  <img src="docs/images/bench-light.svg" alt="Bar chart: bounce rays per second in five scenes on two graphics cards. The numbers are in docs/benchmark.md">
+</picture>
+
+Bounce rays are the hard case: they start anywhere and fly in all directions, as in every path tracer after the first
+hit. [docs/benchmark.md](docs/benchmark.md) has all numbers: camera, bounce and shadow rays, build times and memory for
+every format of the other libraries.
+
+Where widebvh is **not** the fastest: shadow rays in a heap of random triangles, where nearly every ray hits something
+at once. There the plain binary formats of @pmndrs/bvh win. For small meshes tinybvh, on which that library is based,
+also builds faster.
+
+Please take the numbers for what they are: two graphics cards in one computer, measured by the author of one of the
+candidates. You can [run the benchmark](docs/benchmark.md#run-it-yourself) in your browser. If it says something else on
+your hardware, open an issue.
+
+## How it works
+
+* **Compressed wide nodes.** Eight children per node with 8 bits per box side, after
+  [Ylitie, Karras and Laine 2017](https://research.nvidia.com/publication/2017-07_efficient-incoherent-ray-traversal-gpus-through-compressed-wide-bvhs).
+  One visit of 80 bytes replaces about three levels of a binary tree. The order of the slots makes rays meet near
+  children first without sorting.
+* **A careful builder.** A binary tree by surface area heuristic (16 bins, an exact sweep for the last eight
+  primitives) is folded into eight-wide nodes by dynamic programming, which finds the cheapest of all ways to do it.
+  The price of a triangle relative to a node was measured on graphics cards, not guessed.
+* **Workers without shared memory.** Each takes a part of the primitives, builds its subtree and reports only the prices
+  the folding needs. The result is the same tree a single thread would build.
+* **A watertight test that survives compilers.** The usual sign tests subtract two products, and a compiler may fuse one
+  of them into the subtraction, so two neighbouring triangles can both refuse a ray. widebvh compares the products
+  instead.
+* **Instances are nodes.** A ray visits them in the same near-first order as everything else, and their boxes are
+  computed from a few dozen boxes of the mesh rather than from one, so turned objects do not bloat.
+
+## Tests
+
+`npm test` checks the structure of the trees, compares the processor with a search through all triangles, and does the
+same in Chrome on the graphics card: every ray against every triangle, with instances, masks, culling and refit.
+Thousands of rays aimed exactly at edges and corners of a closed surface must not get out.
+
+## Browsers
+
+Every browser with [WebGPU](https://caniuse.com/webgpu). Tested so far with Chrome on Windows and Linux.
+
+## Thanks
+
+To Henri Ylitie, Tero Karras and Samuli Laine for the node format, to Jacco Bikker for
+[tinybvh](https://github.com/jbikker/tinybvh) and his articles, to Sven Woop, Carsten Benthin and Ingo Wald for the
+watertight test, and to Garrett Johnson and Poimandres for [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh)
+and [@pmndrs/bvh](https://github.com/pmndrs/bvh), which are excellent and do much that this library does not, such as
+trees built on the graphics card and distance queries.
+
+widebvh grew out of the ray tracing of a racing game.
+
+## Licence
+
+[MIT](LICENSE)
