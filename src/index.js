@@ -2,4 +2,5 @@ export { buildBVH, buildMesh, refitMesh, meshBounds, NODE_WORDS, TRIANGLE_WORDS 
 export { traversalWGSL } from './wgsl.js';
 export { BvhScene, requiredLimits } from './scene.js';
 export { raycast } from './raycast.js';
+export { nearestPoint } from './nearest.js';
 export { workerSource } from './parallel.js';

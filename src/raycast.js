@@ -26,7 +26,7 @@ export function raycast(mesh, origin, direction, tMin = 0, tMax = Infinity) {
         const enter = Math.max(bytes[b + 32 + fx + s] * sx + px, bytes[b + 40 + fy + s] * sy + py, bytes[b + 48 + fz + s] * sz + pz, tMin), leave = Math.min(bytes[b + 56 - fx + s] * sx + px, bytes[b + 64 - fy + s] * sy + py, bytes[b + 72 - fz + s] * sz + pz, tMax) * AIR;
         if (enter <= leave) hits |= info >> 5 << ((info ^ (bytes[b + 15] >> s & 1 ? octant : 0)) & 31);
       }
-      first = nodes[w + 4]; group = (hits & 0xff000000 | bytes[b + 15]) >>> 0; leaf = nodes[w + 5]; leaves = hits & 0xffffff;
+      first = nodes[w + 4] & 0x1fffffff; group = (hits & 0xff000000 | bytes[b + 15]) >>> 0; leaf = nodes[w + 5]; leaves = hits & 0xffffff;
     }
     for (; leaves; leaves &= leaves - 1) {
       const place = leaf + 31 - Math.clz32(leaves & -leaves), o = place * 12;

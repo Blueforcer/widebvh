@@ -1,11 +1,17 @@
 import { INSTANCE_TAG } from './build.js';
+import { nearestWGSL } from './nearest.js';
 
 /**
- * The traversal as WGSL text: bindings, `BvhRay`, `BvhHit`, `bvhClosest`, `bvhAny` and `bvhNormal`.
+ * The traversal as WGSL text: bindings, `BvhRay`, `BvhHit`, `bvhClosest`, `bvhAny`, `bvhNearest`, `bvhNormal` and
+ * `bvhPoint`.
  *
  * A stack entry is two words: number of the first child, and the hit slots in the upper 8 bits with the inner mask in
  * the lower 8. Whole groups of siblings go onto the stack at once, which keeps it as short as the tree is deep. Triangles
  * are tested right away and never wait there.
+ *
+ * `bvhClosest` visits children roughly front to back. For `bvhAny` it does not matter which hit comes first, so it goes
+ * for the largest child, where there most likely is one. The builder left its slot in the upper 3 bits beside the
+ * number of the first child, see docs/format.md. Among instances near ones first stays the better guess.
  */
 export function traversalWGSL({ group = 0, binding = 0, prefix = 'bvh', instances = false, stack = 24, cull = 'none', accept = '', watertight = true } = {}) {
   if (!/^[a-z][A-Za-z0-9]*$/.test(prefix)) throw new RangeError('prefix must be a lower case identifier');
@@ -69,8 +75,8 @@ export function traversalWGSL({ group = 0, binding = 0, prefix = 'bvh', instance
       let inner = nodes.y & 255u;
       nodes.y &= ~(1u << bit);
       if (nodes.y > 0x00ffffffu) { stack[height] = nodes; height++; }
-      let slot = (bit - 24u) ^ local.octant;
-      let at = (nodes.x + countOneBits(inner & ~(0xffffffffu << slot))) * 5u;
+      let slot = (bit - 24u) ^ ${any ? '(nodes.x >> 29u)' : 'local.octant'};
+      let at = ((nodes.x & 0x1fffffffu) + countOneBits(inner & ~(0xffffffffu << slot))) * 5u;
       let n0 = bvhNodes[at];
       let n1 = bvhNodes[at + 1u];
       let n2 = bvhNodes[at + 2u];
@@ -91,9 +97,10 @@ export function traversalWGSL({ group = 0, binding = 0, prefix = 'bvh', instance
           nodes = vec2u(n0.y, 0x80000000u);
           continue;
         }
-      } else {` : ''}
-      let hits = bvhNode(n0, n1, n2, n3, bvhNodes[at + 4u], local.origin, local.inverse, local.octant, ray.tMin, tMax);
-      nodes = vec2u(n1.x, (hits & 0xff000000u) | (n0.w >> 24u));
+      } else {` : ''}${any ? `
+      let turn = ${instances ? 'select(local.octant, n1.x >> 29u, inside)' : 'n1.x >> 29u'};` : ''}
+      let hits = bvhNode(n0, n1, n2, n3, bvhNodes[at + 4u], local.origin, local.inverse, ${any ? 'turn' : 'local.octant'}, ray.tMin, tMax);
+      nodes = vec2u(${any && instances ? '(n1.x & 0x1fffffffu) | (turn << 29u)' : 'n1.x'}, (hits & 0xff000000u) | (n0.w >> 24u));
       leaves = vec2u(n1.y, hits & 0x00ffffffu);${instances ? `
       }` : ''}
     }
@@ -191,7 +198,22 @@ fn bvhNormal(hit: BvhHit) -> vec3f {
   return normalize(x * n.x + y * n.y + z * n.z);` : `
   return normalize(n);`}
 }
-`;
+
+/// The place of the hit in the world. More precise than walking along the ray, and the point bvhNearest found.
+fn bvhPoint(hit: BvhHit) -> vec3f {
+  let point = bitcast<vec3f>(bvhTriangles[hit.place * 3u].xyz) * (1.0 - hit.u - hit.v) + bitcast<vec3f>(bvhTriangles[hit.place * 3u + 1u].xyz) * hit.u + bitcast<vec3f>(bvhTriangles[hit.place * 3u + 2u].xyz) * hit.v;${instances ? `
+  let x = bitcast<vec4f>(bvhNodes[hit.instancePlace + 1u]);
+  let y = bitcast<vec4f>(bvhNodes[hit.instancePlace + 2u]);
+  let z = bitcast<vec4f>(bvhNodes[hit.instancePlace + 3u]);
+  return bvhToWorld(x.xyz, y.xyz, z.xyz) * (point - vec3f(x.w, y.w, z.w));` : `
+  return point;`}
+}${instances ? `
+/// The way back from the mesh into the world, without the shift, from the rows of the way there.
+fn bvhToWorld(x: vec3f, y: vec3f, z: vec3f) -> mat3x3f {
+  let a = cross(y, z);
+  return mat3x3f(a, cross(z, x), cross(x, y)) * (1.0 / dot(x, a));
+}` : ''}
+${nearestWGSL({ instances, mask, stack })}`;
   const capital = prefix[0].toUpperCase() + prefix.slice(1);
   return prefix === 'bvh' ? text : text.replaceAll('BVH_', prefix.toUpperCase() + '_').replaceAll('Bvh', capital).replaceAll('bvh', prefix);
 }

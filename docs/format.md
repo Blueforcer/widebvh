@@ -13,7 +13,7 @@ Traversal on GPUs Through Compressed Wide BVHs* (HPG 2017).
 |---|---|
 | 0 to 2 | Origin of the grid, `f32` |
 | 3 | Bytes 0 to 2: exponents of the grid step for x, y, z, signed. Byte 3: bit `s` is set if slot `s` holds an inner node |
-| 4 | Number of the first inner child. The others follow in the order of their slots |
+| 4 | Lower 29 bits: number of the first inner child. The others follow in the order of their slots. Upper 3 bits: `7 ^ s`, with `s` the slot of the largest inner child |
 | 5 | Number of the first primitive. The primitives of all leaves of this node follow each other |
 | 6, 7 | One info byte per slot |
 | 8, 9 | Lowest x of each slot, one byte |
@@ -36,6 +36,11 @@ The slots are not arbitrary. A child on the side of high x, y and z sits in slot
 slot 0; bit 2 of the slot stands for x, bit 1 for y, bit 0 for z. With `o = 7 - (4 if the ray runs towards lower x) -
 (2 for lower y) - (1 for lower z)` a ray meets the children roughly from near to far in descending order of `slot ^ o`.
 That is why no distances have to be sorted.
+
+A ray that only wants to know whether anything is in the way gains little from near ones first. It looks for *any* hit,
+and that is most likely in the largest child. `bvhAny` therefore uses the upper 3 bits of word 4 in place of `o`: then
+the largest child comes first, and those beside it next. In a heap of random triangles that takes a third of the visits.
+A traversal of your own must at least mask these bits, `word4 & 0x1fffffff`.
 
 Children always stand behind their parents. Going through the nodes backwards therefore visits all children before
 their parent, which is how `refitMesh` works.

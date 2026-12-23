@@ -1,4 +1,5 @@
 import { createKernel } from './kernel.js';
+import { createNative, nativeModule } from './native.js';
 
 /**
  * The same tree as `kernel.build`, made by several workers.
@@ -10,40 +11,25 @@ import { createKernel } from './kernel.js';
  * no special headers are needed.
  */
 
-/** Runs in the worker. Self-contained apart from `createKernel`, see `workerSource`. */
-function serve(createKernel) {
-  const kernel = createKernel(), trees = new Map();
-  /** What subtree x hands up if it gets `slots` slots: per node its reference, leaf size, box and leaf primitives. */
-  const offer = (tree, slots) => {
-    const refs = []; kernel.gather(tree, 0, slots, refs);
-    return refs.map(y => {
-      const box = y < 0 ? tree.bounds : tree.boxes, o = (y < 0 ? ~y : y) * 6, size = y < 0 ? 1 : tree.plan[y * 8 + 1] ? tree.length[y] : 0, from = y < 0 ? ~y : tree.start[y];
-      return { ref: y, size, box: Array.from(box.subarray(o, o + 6)), primitives: Array.from(tree.order.subarray(from, from + size)) };
-    });
-  };
+/** Runs in the worker. Self-contained apart from what it is given, see `workerSource`. */
+function serve(createKernel, createNative) {
+  const trees = new Map(); let kernel;
   self.onmessage = ({ data: m }) => {
-    if (m.type === 'split') {
-      const { bounds, order } = m, count = order.length, mid = kernel.split(bounds, order, 0, count);
-      const a = [bounds.slice(0, mid * 6), order.slice(0, mid)], b = [bounds.slice(mid * 6), order.slice(mid)];
-      self.postMessage({ halves: [a, b] }, [a[0].buffer, a[1].buffer, b[0].buffer, b[1].buffer]);
-    } else if (m.type === 'subtree') {
-      const tree = kernel.collapse(kernel.grow(m.bounds, m.order, m.order.length), m.primitiveCost, m.scale); trees.set(m.id, tree);
-      const offers = []; for (let j = 1; j < 8; j++) offers.push(j > 1 && !tree.plan[j] ? null : offer(tree, j));
-      self.postMessage({ box: Array.from(tree.boxes.subarray(0, 6)), cost: Array.from(tree.cost.subarray(0, 7)), offers });
-    } else {
-      const r = kernel.pack(trees.get(m.id), m.roots); trees.delete(m.id); self.postMessage(r, [r.nodes.buffer, r.order.buffer]);
-    }
+    if (m.type === 'start') kernel = createNative(m.module, createKernel());
+    else if (m.type === 'split') { const halves = kernel.halves(m.leaves); self.postMessage({ halves }, halves.map(h => h.buffer)); }
+    else if (m.type === 'subtree') { const tree = kernel.tree(m.leaves, m.primitiveCost, m.scale); trees.set(m.id, tree); self.postMessage({ ...kernel.summary(tree), offers: [1, 2, 3, 4, 5, 6, 7].map(slots => kernel.offer(tree, slots)) }); }
+    else { const r = kernel.pack(trees.get(m.id), m.roots); trees.delete(m.id); self.postMessage(r, [r.nodes.buffer, r.order.buffer]); }
   };
 }
 
 /** Source text of the worker, for pages that must serve it themselves because of their content security policy. */
-export const workerSource = () => `(${serve})(${createKernel});`;
+export const workerSource = () => `(${serve})(${createKernel}, ${createNative});`;
 
 const defaultWorker = () => { const url = URL.createObjectURL(new Blob([workerSource()], { type: 'text/javascript' })), worker = new Worker(url); setTimeout(() => URL.revokeObjectURL(url), 10000); return worker; };
 
 /** One worker with promises instead of messages. */
 class Hand {
-  constructor(worker) { this.worker = worker; this.open = []; worker.onmessage = e => this.open.shift()(e.data); this.dead = new Promise((_, no) => { worker.onerror = e => { e.preventDefault?.(); no(new Error(e.message || 'Worker failed')); }; worker.onmessageerror = () => no(new Error('Worker message failed')); }); this.dead.catch(() => {}); }
+  constructor(worker) { this.worker = worker; this.open = []; worker.postMessage({ type: 'start', module: nativeModule() }); worker.onmessage = e => this.open.shift()(e.data); this.dead = new Promise((_, no) => { worker.onerror = e => { e.preventDefault?.(); no(new Error(e.message || 'Worker failed')); }; worker.onmessageerror = () => no(new Error('Worker message failed')); }); this.dead.catch(() => {}); }
   /** Questions to one worker are answered one after the other, in the order they were asked. */
   ask(message, transfer = []) { return Promise.race([this.dead, new Promise(done => { this.open.push(done); this.worker.postMessage(message, transfer); })]); }
 }
@@ -51,22 +37,22 @@ class Hand {
 export async function buildParallel(bounds, count, { primitiveCost, scale, workers, createWorker = defaultWorker }) {
   const hands = Array.from({ length: workers }, () => new Hand(createWorker()));
   try {
-    const kernel = createKernel(), order = new Uint32Array(count); for (let i = 0; i < count; i++) order[i] = i;
+    const kernel = createKernel();
     // ---- split down to subtrees; `top` are the nodes above them, `null` until known ----
     const target = Math.max(4096, Math.ceil(count / (workers * 4))), top = [], subtrees = [];
-    const idle = [...hands], queue = [{ bounds: bounds.slice(0, count * 6), order, parent: -1, side: 0 }]; let running = 0, finish, fail;
+    const idle = [...hands], queue = [{ leaves: kernel.load(bounds, count), parent: -1, side: 0 }]; let running = 0, finish, fail;
     const finished = new Promise((yes, no) => { finish = yes; fail = no; });
     const hang = (task, ref) => { if (task.parent >= 0) top[task.parent][task.side ? 'right' : 'left'] = ref; };
     const next = () => {
       // Largest first, the long tasks must not be the last ones
-      queue.sort((a, b) => a.order.length - b.order.length);
+      queue.sort((a, b) => a.leaves.length - b.leaves.length);
       while (queue.length && idle.length) {
-        const task = queue.pop(), hand = idle.pop(), large = task.order.length > target; running++; let id = -1;
-        if (large) { id = top.length; top.push({ left: null, right: null, length: task.order.length }); hang(task, { top: id }); }
-        else { id = subtrees.length; subtrees.push({ hand, length: task.order.length }); hang(task, { tree: id }); }
-        hand.ask({ type: large ? 'split' : 'subtree', id, bounds: task.bounds, order: task.order, primitiveCost, scale }, [task.bounds.buffer, task.order.buffer]).then(r => {
+        const task = queue.pop(), hand = idle.pop(), length = task.leaves.length / 8, large = length > target; running++; let id = -1;
+        if (large) { id = top.length; top.push({ left: null, right: null }); hang(task, { top: id }); }
+        else { id = subtrees.length; subtrees.push({ hand }); hang(task, { tree: id }); }
+        hand.ask({ type: large ? 'split' : 'subtree', id, leaves: task.leaves, primitiveCost, scale }, [task.leaves.buffer]).then(r => {
           running--; idle.push(hand);
-          if (large) r.halves.forEach(([b, o], side) => queue.push({ bounds: b, order: o, parent: id, side })); else Object.assign(subtrees[id], r);
+          if (large) r.halves.forEach((leaves, side) => queue.push({ leaves, parent: id, side })); else Object.assign(subtrees[id], r);
           if (queue.length) next(); else if (!running) finish();
         }, fail);
       }
@@ -74,12 +60,12 @@ export async function buildParallel(bounds, count, { primitiveCost, scale, worke
     next(); await finished;
 
     // ---- the nodes above: same prices as in the kernel, parents come before their children ----
-    const area = b => { const x = b[3] - b[0], y = b[4] - b[1], z = b[5] - b[2]; return (x * y + y * z + z * x) * scale; }, of = ref => 'tree' in ref ? subtrees[ref.tree] : top[ref.top];
+    const area = b => { const x = b[3] - b[0], y = b[4] - b[1], z = b[5] - b[2]; return (x * y + y * z + z * x) * scale; }, f = Math.fround, of = ref => 'tree' in ref ? subtrees[ref.tree] : top[ref.top];
     for (let i = top.length - 1; i >= 0; i--) {
       const x = top[i], l = of(x.left), r = of(x.right), box = l.box.map((v, k) => k < 3 ? Math.min(v, r.box[k]) : Math.max(v, r.box[k])); x.box = box; x.plan = new Array(8).fill(0); x.cost = [];
       let best = Infinity; for (let k = 1; k < 8; k++) { const c = l.cost[k - 1] + r.cost[7 - k]; if (c < best) { best = c; x.plan[0] = k; } }
-      best += area(box); x.cost.push(best);
-      for (let j = 2; j < 8; j++) { for (let k = 1; k < j; k++) { const c = l.cost[k - 1] + r.cost[j - k - 1]; if (c < best) { best = c; x.plan[j] = k; } } x.cost.push(best); }
+      best += area(box); x.cost.push(f(best));
+      for (let j = 2; j < 8; j++) { for (let k = 1; k < j; k++) { const c = l.cost[k - 1] + r.cost[j - k - 1]; if (c < best) { best = c; x.plan[j] = k; } } x.cost.push(f(best)); }
     }
     /** Children of a node above, either further nodes above or what a subtree offered. */
     const gather = (ref, slots, list) => {

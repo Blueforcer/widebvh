@@ -15,7 +15,7 @@ export interface BuildOptions {
   primitiveCost?: number;
   /**
    * 0 builds at once and returns the result, any other number uses that many workers and returns a promise.
-   * Without it the library decides: workers from 60,000 primitives on, one per core but at most twelve.
+   * Without it the library decides: workers from 60,000 primitives on, four at first, at most twelve.
    */
   workers?: number;
   /** For Node (`createNodeWorker` of `widebvh/node`), or for pages whose security policy forbids blob workers. */
@@ -77,13 +77,27 @@ export interface Hit {
 /** One ray on the processor, for picking. Returns the nearest hit between `tMin` and `tMax`. */
 export function raycast(mesh: BvhMesh, origin: ArrayLike<number> & Iterable<number>, direction: ArrayLike<number> & Iterable<number>, tMin?: number, tMax?: number): Hit | null;
 
+export interface Nearest {
+  distance: number;
+  /** Where on the mesh. */
+  point: [number, number, number] | number[];
+  /** Weight of the second corner. */
+  u: number;
+  /** Weight of the third corner. */
+  v: number;
+  triangle: number;
+}
+
+/** The point of a mesh nearest to `point`, on the processor. Null if nothing is within `reach`, by default infinite. */
+export function nearestPoint(mesh: BvhMesh, point: ArrayLike<number>, reach?: number): Nearest | null;
+
 export interface TraversalOptions {
   /** Bind group and first binding. The nodes, and the triangles one after them. Default 0 and 0. */
   group?: number;
   binding?: number;
   /** Start of all names in the shader, so that several scenes fit into one. Default `bvh`: `BvhRay`, `bvhClosest`, ... */
   prefix?: string;
-  /** Skip triangles seen from this side. Counterclockwise is the front, as in WebGPU, glTF and three.js. Default `none`. */
+  /** Skip triangles rays see from this side. Counterclockwise is the front, as in WebGPU, glTF and three.js. Default `none`. */
   cull?: 'none' | 'back' | 'front';
   /** Name of a function of yours, `fn name(triangle: u32, instance: u32, u: f32, v: f32) -> bool`. False lets the ray pass, for leaves and fences. */
   accept?: string;

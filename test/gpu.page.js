@@ -36,9 +36,23 @@ async function check(name, scene, { rays, count, options = {}, extra, mask = 0xf
   results.push({ name, differs, hits: hits / N, ok: !differs && hits / N >= least, first }); return a;
 }
 
+/** Nearest points: `rays` give the points, tMax how far to look. Through the tree and against every triangle in the world. */
+const NEAR = (instances, mask) => `let h = bvhNearest(ray.origin, ray.tMax${instances ? `, ${mask}u` : ''}); out[id.x * 2u] = vec4f(h.t, distance(bvhPoint(h), ray.origin), 0.0, select(0.0, 1.0, h.triangle != BVH_MISS)); out[id.x * 2u + 1u] = vec4f(0.0);`;
+const ALL_NEAR = ({ instances, places, mask, count }) => /* wgsl */`
+var best = ray.tMax * ray.tMax; var any = 0.0;
+for (var k = 0u; k < ${instances ? places : 1}u; k++) { ${instances ? `let I = bvhNodes[k * 5u]; if (I.x != ${INSTANCE_TAG}u || (I.w & ${mask}u) == 0u) { continue; } let X = bitcast<vec4f>(bvhNodes[k * 5u + 1u]); let Y = bitcast<vec4f>(bvhNodes[k * 5u + 2u]); let Z = bitcast<vec4f>(bvhNodes[k * 5u + 3u]); let local = vec3f(dot(X.xyz, ray.origin) + X.w, dot(Y.xyz, ray.origin) + Y.w, dot(Z.xyz, ray.origin) + Z.w); let back = bvhToWorld(X.xyz, Y.xyz, Z.xyz);` : 'let local = ray.origin; let back = mat3x3f(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);'}
+  for (var i = 0u; i < ${count}u; i++) { let f = bvhTriangleNear(back * (bitcast<vec3f>(bvhTriangles[i * 3u].xyz) - local), back * (bitcast<vec3f>(bvhTriangles[i * 3u + 1u].xyz) - local), back * (bitcast<vec3f>(bvhTriangles[i * 3u + 2u].xyz) - local)); if (f.square < best) { best = f.square; any = 1.0; } } }
+out[id.x * 2u] = vec4f(select(ray.tMax, sqrt(best), any > 0.0), 0.0, 0.0, any); out[id.x * 2u + 1u] = vec4f(0.0);`;
+async function checkNear(name, scene, { center, reach, count, mask = 0xffffffff, limit = 1e18 }) {
+  const instances = !!scene.maxInstances, points = makeRays(center, reach, 5); for (let i = 0; i < N; i++) points[i * 8 + 7] = i % 3 ? limit : reach / 8; const a = await run(scene, {}, '', NEAR(instances, mask), points), b = await run(scene, {}, '', ALL_NEAR({ instances, places: scene.maxInstances * 2, mask, count }), points); let differs = 0, hits = 0, first = '';
+  for (let i = 0; i < N; i++) { const o = i * 8, near = Math.abs(a[o] - b[o]) <= 2e-6 * reach, point = !a[o + 3] || Math.abs(a[o + 1] - a[o]) <= 2e-5 * reach; hits += a[o + 3]; if (!(near && point && a[o + 3] === b[o + 3]) && !differs++) first = `point ${i}: tree ${a[o]}, its point ${a[o + 1]}, all ${b[o]}`; }
+  results.push({ name: 'nearest point, ' + name, differs, hits: hits / N, ok: !differs && hits > N / 2, first });
+}
+
 const step = async (name, f) => { try { await f(); } catch (e) { results.push({ name, ok: false, first: String(e.message ?? e) }); } };
 const build = g => buildMesh(g, { workers: 0 }), single = m => new BvhScene(device, { meshes: [m] });
 await step('one mesh', async () => { for (const [n, g, c, r] of [['soup', soup(4000), [.5, .5, .5], .6], ['sphere', sphere(30), [0, 0, 0], 1.5], ['flat', plane(40), [20, 0, 20], 20], ['one triangle', soup(1, 1, 1), [.5, .5, .5], 1]]) { const m = build(g), s = single(m); await check(n, s, { rays: makeRays(c, r), count: m.triangleCount, least: n === 'one triangle' ? .001 : .1 }); s.destroy(); } });
+await step('nearest', async () => { for (const [n, g, c, r] of [['soup', soup(4000), [.5, .5, .5], 1], ['sphere', sphere(30), [0, 0, 0], 2], ['flat', plane(40), [20, 0, 20], 25], ['one triangle', soup(1, 1, 1), [.5, .5, .5], 1]]) { const m = build(g), s = single(m); await checkNear(n, s, { center: c, reach: r, count: m.triangleCount }); s.destroy(); } });
 await step('nothing', async () => { const s = single(build({ positions: new Float32Array(0) })); await check('no triangles', s, { rays: makeRays([0, 0, 0], 1), count: 0, least: 0 }); s.destroy(); });
 await step('options', async () => {
   { const g = soup(4000), m = build(g), s = single(m), rays = makeRays([.5, .5, .5], .6); await check('watertight: false', s, { rays, count: m.triangleCount, options: { watertight: false } }); const a = await run(s, {}, '', TREE(false), rays), b = await run(s, { watertight: false }, '', TREE(false), rays); let n = 0; for (let i = 0; i < N; i++) if (Math.abs(a[i * 8] - b[i * 8]) > 1e-4 || Math.abs(a[i * 8 + 1] - b[i * 8 + 1]) > 1e-2 || Math.abs(a[i * 8 + 2] - b[i * 8 + 2]) > 1e-2) n++; results.push({ name: 'both triangle tests agree', ok: n < N / 1000, differs: n }); s.destroy(); }
@@ -50,8 +64,10 @@ await step('refit', async () => { const g = sphere(30), m = build(g), s = single
 await step('instances', async () => {
   const r = random(11), m = build(sphere(12)), other = build(soup(300, 1, .3)); for (const n of [1, 2, 9, 60]) {
     const s = new BvhScene(device, { meshes: [m], maxInstances: n }), list = Array.from({ length: n }, (_, i) => ({ mesh: 0, matrix: matrix(r, 6), id: 1000 + i, mask: i % 3 ? 1 : 2 })); s.setInstances(list);
-    for (const mask of [0xffffffff, 1]) await check(`${n} instances, mask ${mask === 1 ? 1 : 'all'}`, s, { rays: makeRays([0, 0, 0], 3), count: m.triangleCount, mask, least: n > 2 ? .01 : 0 }); s.destroy();
+    for (const mask of [0xffffffff, 1]) await check(`${n} instances, mask ${mask === 1 ? 1 : 'all'}`, s, { rays: makeRays([0, 0, 0], 3), count: m.triangleCount, mask, least: n > 2 ? .01 : 0 }); if (n > 1) await checkNear(`${n} instances`, s, { center: [0, 0, 0], reach: 4, count: m.triangleCount, mask: n === 9 ? 1 : 0xffffffff }); s.destroy();
   }
+  // Stretched up to thirty times along one axis and sheared: distances are still those of the world
+  { const s = new BvhScene(device, { meshes: [m], maxInstances: 12 }), list = Array.from({ length: 12 }, (_, i) => { const a = matrix(r, 5), k = [.1 + r(), .1 + r() * 3, .1 + r() * .2], shear = r() * 2 - 1; return { mesh: 0, matrix: a.map((v, j) => j < 12 ? v * k[j >> 2] + (j >> 2 === 1 ? a[j - 4] * shear : 0) : v) }; }); s.setInstances(list); await checkNear('stretched and sheared', s, { center: [0, 0, 0], reach: 4, count: m.triangleCount }); await check('stretched and sheared', s, { rays: makeRays([0, 0, 0], 3), count: m.triangleCount, least: .01 }); s.destroy(); }
   // Several meshes: compared with each mesh in a scene of its own
   const both = new BvhScene(device, { meshes: [m, other], maxInstances: 8 }), list = Array.from({ length: 8 }, (_, i) => ({ mesh: i & 1, matrix: matrix(r, 4) })), rays = makeRays([0, 0, 0], 3), parts = []; both.setInstances(list); const a = await run(both, {}, '', TREE(true, 1), rays);
   for (const k of [0, 1]) { const s = new BvhScene(device, { meshes: [[m, other][k]], maxInstances: 8 }); s.setInstances(list.map((x, i) => ({ ...x, mesh: 0, id: i, i })).filter(x => (x.i & 1) === k)); parts.push(await run(s, {}, '', TREE(true, 1), rays)); s.destroy(); }

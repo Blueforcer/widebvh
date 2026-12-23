@@ -13,17 +13,17 @@
 </p>
 
 WebGPU has no hardware ray tracing. widebvh gives your compute shaders the next best thing: it builds a tree over your
-triangles and hands you two WGSL functions, `bvhClosest(ray)` and `bvhAny(ray)`. What you do with them is up to you:
-path tracing, shadows, reflections, ambient occlusion, light baking, line of sight, sound.
+triangles and hands you three WGSL functions, `bvhClosest(ray)`, `bvhAny(ray)` and `bvhNearest(point, reach)`. What you
+do with them is up to you: path tracing, shadows, reflections, ambient occlusion, light baking, line of sight, collisions, sound.
 
 * **Fast.** 1.5 to 1.9 times the bounce rays of the fastest other WebGPU library
   [in every scene measured](#how-fast-is-it), on a large card and on a tiny integrated one.
-* **Quick to build.** 2.4 million triangles in 0.8 seconds. The work is spread over web workers, without special headers,
+* **Quick to build.** 2.4 million triangles in half a second. The work is spread over web workers, without special headers,
   and the page itself pauses for no more than about a tenth of a second.
 * **Watertight.** No ray slips through between two triangles that share an edge.
 * **Small in memory.** About 11 bytes per triangle for the tree, plus 48 for its corners.
 * **Instances** with any matrix, moved every frame, near ones visited first. **Refit** for meshes that deform.
-* **Independent.** Plain JavaScript modules and WGSL. No dependencies, no build step, no WebAssembly, no optional GPU
+* **Independent.** Plain JavaScript modules and WGSL. No dependencies, no build step, no files to host, no optional GPU
   features. Works next to three.js, Babylon.js or your own engine.
 
 ## Getting started
@@ -81,6 +81,9 @@ struct BvhHit { t: f32, u: f32, v: f32, triangle: u32, instance: u32, place: u32
 fn bvhClosest(ray: BvhRay) -> BvhHit   // nearest hit, hit.triangle is BVH_MISS if there is none
 fn bvhAny(ray: BvhRay) -> bool         // is anything in the way? Faster, for shadows
 fn bvhNormal(hit: BvhHit) -> vec3f     // unit normal of the triangle in the world
+fn bvhPoint(hit: BvhHit) -> vec3f      // place of the hit in the world
+
+fn bvhNearest(point: vec3f, reach: f32) -> BvhHit   // nearest point on any triangle, hit.t is the distance
 ```
 
 `hit.triangle` is the number of the triangle in your own data, `hit.u` and `hit.v` are the weights of its second and
@@ -91,8 +94,12 @@ let i = vec3u(indices[hit.triangle * 3], indices[hit.triangle * 3 + 1], indices[
 let n = normalize(normals[i.x] * (1.0 - hit.u - hit.v) + normals[i.y] * hit.u + normals[i.z] * hit.v);
 ```
 
-The direction does not have to be a unit vector; `t` counts in lengths of it. Scenes with instances take a mask as a
-second argument: `bvhClosest(ray, 0xffffffffu)`.
+The direction does not have to be a unit vector; `t` counts in lengths of it. Scenes with instances take a mask as the
+last argument: `bvhClosest(ray, 0xffffffffu)`.
+
+`bvhNearest` asks how far it is to the surface and where: for collisions, distance fields, projecting one mesh onto
+another, or light that fades near walls. Keep `reach` as short as you can, nothing beyond it costs time. It works with
+instances too, distances are those of the world even if an instance is stretched or sheared.
 
 `scene.wgsl(options)` adapts the text to your needs:
 
@@ -102,7 +109,7 @@ second argument: `bvhClosest(ray, 0xffffffffu)`.
 | `prefix` | `'bvh'` | Start of all names. With another one several scenes fit into one shader |
 | `cull` | `'none'` | `'back'` or `'front'` skips triangles seen from that side |
 | `accept` | | Name of a WGSL function that may refuse a hit, for leaves and fences |
-| `watertight` | `true` | `false` is 4 to 19 % faster for bounce rays, but now and then a ray slips through an edge |
+| `watertight` | `true` | `false` is 4 to 17 % faster for bounce rays, but now and then a ray slips through an edge |
 
 ```js
 scene.wgsl({ accept: 'opaque' }) + `
@@ -139,6 +146,7 @@ That is many times faster than a build. The more the shape changes the slower th
 | `buildBVH(bounds, count, options)` | Tree over any boxes: spheres, curves, particles. `order` tells you which primitive went where |
 | `refitMesh(mesh, geometry)` | Same tree, new corners |
 | `raycast(mesh, origin, direction, tMin, tMax)` | One ray on the processor, for picking |
+| `nearestPoint(mesh, point, reach)` | Nearest point of the surface, on the processor |
 | `new BvhScene(device, { meshes, maxInstances })` | The buffers, `wgsl()`, `bindEntries()`, `layoutEntries()`, `setInstances()`, `updateMesh()`, `destroy()` |
 | `traversalWGSL(options)` | Only the shader text, for buffers of your own |
 | `requiredLimits(adapter)` | Ask for these, otherwise a buffer ends at 128 MB, or about 2.7 million triangles |
@@ -149,7 +157,8 @@ That is many times faster than a build. The more the shape changes the slower th
 `import { createNodeWorker } from 'widebvh/node'`. Save `nodes` and `triangles` and load them as they are.
 
 **Content security policy.** Workers start from a blob. If your page forbids that, serve the text of `workerSource()`
-as a file and pass `createWorker: () => new Worker('/widebvh-worker.js')`, or build with `workers: 0`.
+as a file and pass `createWorker: () => new Worker('/widebvh-worker.js')`, or build with `workers: 0`. WebAssembly needs
+`script-src 'wasm-unsafe-eval'`. Without it the builder in JavaScript steps in, about four times slower.
 
 ## How fast is it?
 
@@ -162,9 +171,8 @@ Bounce rays are the hard case: they start anywhere and fly in all directions, as
 hit. [docs/benchmark.md](docs/benchmark.md) has all numbers: camera, bounce and shadow rays, build times and memory for
 every format of the other libraries.
 
-Where widebvh is **not** the fastest: shadow rays in a heap of random triangles, where nearly every ray hits something
-at once. There the plain binary formats of @pmndrs/bvh win. For small meshes tinybvh, on which that library is based,
-also builds faster.
+Where widebvh is **not** ahead: builds on a single thread. The binary tree of @pmndrs/bvh, made by tinybvh, takes about
+the same time there, for some meshes a tenth less. Its own eight-wide format takes twice as long.
 
 Please take the numbers for what they are: two graphics cards in one computer, measured by the author of one of the
 candidates. You can [run the benchmark](docs/benchmark.md#run-it-yourself) in your browser. If it says something else on
@@ -176,9 +184,13 @@ your hardware, open an issue.
   [Ylitie, Karras and Laine 2017](https://research.nvidia.com/publication/2017-07_efficient-incoherent-ray-traversal-gpus-through-compressed-wide-bvhs).
   One visit of 80 bytes replaces about three levels of a binary tree. The order of the slots makes rays meet near
   children first without sorting.
-* **A careful builder.** A binary tree by surface area heuristic (16 bins, an exact sweep for the last eight
+* **A careful builder.** A binary tree by surface area heuristic (16 bins, an exact sweep for the last twelve
   primitives) is folded into eight-wide nodes by dynamic programming, which finds the cheapest of all ways to do it.
   The price of a triangle relative to a node was measured on graphics cards, not guessed.
+* **Written twice.** The builder is [C with SIMD](native/kernel.c), compiled to 11 KB of WebAssembly that travel inside a
+  module, and [JavaScript](src/kernel.js) for pages that do not allow that. Both make the same tree, bit for bit.
+* **Shadow rays look for the big target.** Whether anything is in the way is a different question from what is nearest.
+  Every node remembers its largest child, and `bvhAny` goes there first.
 * **Workers without shared memory.** Each takes a part of the primitives, builds its subtree and reports only the prices
   the folding needs. The result is the same tree a single thread would build.
 * **A watertight test that survives compilers.** The usual sign tests subtract two products, and a compiler may fuse one
@@ -189,9 +201,10 @@ your hardware, open an issue.
 
 ## Tests
 
-`npm test` checks the structure of the trees, compares the processor with a search through all triangles, and does the
-same in Chrome on the graphics card: every ray against every triangle, with instances, masks, culling and refit.
-Thousands of rays aimed exactly at edges and corners of a closed surface must not get out.
+`npm test` checks the structure of the trees, that both builders and any number of workers make the same one, and compares
+the processor with a search through all triangles. It does the same in Chrome on the graphics card: every ray and every
+point against every triangle, with instances, masks, culling and refit. Thousands of rays aimed exactly at edges and
+corners of a closed surface must not get out.
 
 ## Browsers
 
