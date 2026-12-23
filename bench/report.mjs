@@ -16,6 +16,12 @@ for (const [mode, c] of Object.entries(COLORS)) {
   fs.writeFileSync(new URL(`../docs/images/bench-${mode}.svg`, here), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${top + 5 * H}" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="${c.ink}" role="img" aria-label="Bounce rays per second of three libraries in five scenes on two graphics cards">${s}</svg>\n`);
 }
 
-for (const [id, card] of cards) {
-  console.log(`\n### ${card}\n`); for (const t of read(id).tables) { console.log(`**${t.scene}**, ${n(t.triangles)} triangles\n\n| Million rays per second | ${KIND.join(' | ')} | Build | Memory |\n|---|--:|--:|--:|--:|--:|`); const best = [0, 1, 2].map(k => Math.max(...t.rows.map(r => r.rate?.[k] ?? 0))); for (const r of t.rows) console.log(`| ${r.name} | ${r.rate.map((x, k) => x === best[k] ? `**${n(x)}**` : n(x)).join(' | ')} | ${n(r.buildMs)} ms | ${r.MB} MB |`); console.log(''); }
+// Trees built on the graphics card: results/<card>-card.json, from `built=gpu`. Rates in bold are the best among those
+for (const suffix of ['', '-card']) for (const [id, card] of cards) {
+  console.log(`\n### ${card}${suffix && ', trees from the card'}\n`);
+  for (const t of read(id + suffix).tables) {
+    const other = r => suffix && r.name.endsWith('on the processor'), best = [0, 1, 2].map(k => Math.max(...t.rows.map(r => other(r) ? 0 : r.rate?.[k] ?? 0)));
+    console.log(`**${t.scene}**, ${n(t.triangles)} triangles\n\n| Million rays per second | ${KIND.join(' | ')} | Build | Memory |\n|---|--:|--:|--:|--:|--:|`);
+    for (const r of t.rows) console.log(`| ${r.name} | ${r.rate.map((x, k) => x === best[k] && !other(r) ? `**${n(x)}**` : n(x)).join(' | ')} | ${n(r.buildMs)} ms | ${r.MB} MB |`); console.log('');
+  }
 }

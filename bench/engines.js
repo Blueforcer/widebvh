@@ -2,7 +2,7 @@
  * What is compared. Every engine gets the same scene, `{ meshes, instances }`, and offers `run(kind)`: a function that traces the shared
  * rays and returns the milliseconds the graphics card needed, and `read(kind)`: the answers of the last run.
  */
-import { buildMesh, BvhScene, traversalWGSL } from '../src/index.js';
+import { buildMesh, BvhBuilder, BvhScene, traversalWGSL } from '../src/index.js';
 
 export const COUNT = 1 << 20;
 const SHELL = /* wgsl */`
@@ -49,6 +49,34 @@ export async function pmndrs(direct, { meshes, instances }, formats) {
     const t = performance.now(), s = await make(meshes, o.nodeFormat), buildMs = performance.now() - t, up = a => { const b = direct.d.createBuffer({ size: Math.max(16, a.byteLength), usage: 0x88 }); direct.d.queue.writeBuffer(b, 0, a); return b; };
     const code = traceModuleWgsl({ traceSlot: { group: 0, firstBinding: 0 }, stackSize: s.requiredStackSize, ...o }) + '\nfn benchClosest(a: vec4f, b: vec4f) -> f32 { return bvhTraceClosest(BvhRay(a.xyz, a.w, b.xyz, b.w)).t; }\nfn benchAny(a: vec4f, b: vec4f) -> bool { return bvhTraceAny(BvhRay(a.xyz, a.w, b.xyz, b.w)); }';
     out.push(await direct.engine(name, code, [up(s.nodes), up(s.triangles), up(s.topLevel.buffer)], { buildMs, nodeBytes: s.nodes.byteLength }));
+  }
+  return out;
+}
+
+/** Median time on the card of the pass that `record` writes, after half a second of the same: a card that was idle has to wake up first. */
+async function timed(device, rounds, record) {
+  const set = device.createQuerySet({ type: 'timestamp', count: 2 }), resolve = device.createBuffer({ size: 16, usage: 0x204 }), back = device.createBuffer({ size: 16, usage: 9 }), ms = [], start = performance.now();
+  while (ms.length < rounds) { const e = device.createCommandEncoder(), after = record(e, { querySet: set, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 }); e.resolveQuerySet(set, 0, 2, resolve, 0); e.copyBufferToBuffer(resolve, 0, back, 0, 16); device.queue.submit([e.finish()]); await back.mapAsync(1); const q = new BigUint64Array(back.getMappedRange()); if (performance.now() - start > 500) ms.push(Number(q[1] - q[0]) / 1e6); back.unmap(); await after?.(); }
+  return ms.sort((a, b) => a - b)[ms.length >> 1];
+}
+
+/** Trees built on the graphics card, again and again as for a mesh that changes every frame. */
+export async function widebvhOnCard(direct, { meshes: [positions] }, rounds) {
+  const d = direct.d, count = positions.length / 9, scene = new BvhScene(d, { meshes: [{ maxTriangles: count }] }), builder = await BvhBuilder.create(d, { maxTriangles: count }), corners = d.createBuffer({ size: positions.byteLength, usage: 0x88 }); d.queue.writeBuffer(corners, 0, positions);
+  const job = builder.prepare(scene, 0, { positions: corners }), buildMs = await timed(d, rounds, (e, timestampWrites) => { const p = e.beginComputePass({ timestampWrites }); job.encode(p); p.end(); }); await d.queue.onSubmittedWorkDone(); job.destroy(); builder.destroy(); corners.destroy();
+  return [await direct.engine('widebvh, built on the card', scene.wgsl() + ours(''), [scene.nodes, scene.triangles], { buildMs, nodeBytes: scene.nodes.size })];
+}
+export async function pmndrsOnCard(direct, { meshes: [positions] }, rounds) {
+  const lib = './node_modules/@pmndrs/bvh/dist/', { traceModuleWgsl, buildTraceScene, GpuHplocBuilder, GpuLbvhBuilder } = await import(lib + 'index.js'), { GpuWideCollapse } = await import(lib + 'gpu-wide-collapse.js'), one = Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), geometry = { positions, indices: null }, out = [], d = direct.d, up = a => { const b = d.createBuffer({ size: Math.max(16, a.byteLength), usage: 0x88 }); d.queue.writeBuffer(b, 0, a); return b; }, wide = await GpuWideCollapse.create(d, { format: 'cwbvh8' });
+  for (const [method, Builder] of [['H-PLOC', GpuHplocBuilder], ['LBVH', GpuLbvhBuilder]]) {
+    // Eight-wide nodes hold three triangles per leaf at most, so they come from a tree of their own
+    const builder = new Builder(d); await builder.prepare(); for (const [name, o, options] of [['quantized', { nodeFormat: 'quantized' }, {}], ['f32', { nodeFormat: 'f32' }, {}], ['cwbvh8 folded', { nodeFormat: 'cwbvh8', wideDecode: 'folded' }, { maxLeafPrimitives: 3 }]]) {
+      const batch = builder.createBatch([geometry], { parents: false, ...options }); let buildMs = await timed(d, rounds, (e, writes) => { batch.encode(e, writes); }); const trees = await batch.finish(), [layout] = await builder.readLayouts(trees), mesh = trees.meshes[0]; if (!layout) { out.push({ name: `@pmndrs/bvh, ${method}, ${name}`, error: `refused: ${mesh.problem}` }); continue; }
+      // Folding is a step of its own there and has no place for timestamps, so its encoder adds them on the way
+      if (options.maxLeafPrimitives) buildMs += await timed(d, rounds, (e, timestampWrites) => { const run = wide.encode({ clearBuffer: (...a) => e.clearBuffer(...a), copyBufferToBuffer: (...a) => e.copyBufferToBuffer(...a), beginComputePass: o => e.beginComputePass({ ...o, timestampWrites }) }, trees.nodes, trees.triangles, [{ srcNode: mesh.nodeOffset, nodeCount: mesh.nodeCount, srcTriangle: mesh.triangleOffset, triangleCount: mesh.triangleCount, maxDepth: mesh.maxDepth }]); return async () => { await run.counts(); run.destroy(); }; });
+      const s = await buildTraceScene([geometry], [{ meshIndex: 0, instanceIndex: 0, objectToWorld: one, static: true }], { nodeFormat: o.nodeFormat, build: () => layout }), code = traceModuleWgsl({ traceSlot: { group: 0, firstBinding: 0 }, stackSize: s.requiredStackSize, ...o }) + '\nfn benchClosest(a: vec4f, b: vec4f) -> f32 { return bvhTraceClosest(BvhRay(a.xyz, a.w, b.xyz, b.w)).t; }\nfn benchAny(a: vec4f, b: vec4f) -> bool { return bvhTraceAny(BvhRay(a.xyz, a.w, b.xyz, b.w)); }';
+      out.push(await direct.engine(`@pmndrs/bvh, ${method}, ${name}`, code, [up(s.nodes), up(s.triangles), up(s.topLevel.buffer)], { buildMs, nodeBytes: s.nodes.byteLength })); trees.destroy();
+    }
   }
   return out;
 }

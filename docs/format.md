@@ -42,6 +42,9 @@ and that is most likely in the largest child. `bvhAny` therefore uses the upper 
 the largest child comes first, and those beside it next. In a heap of random triangles that takes a third of the visits.
 A traversal of your own must at least mask these bits, `word4 & 0x1fffffff`.
 
+Trees from the graphics card look the same. Their nodes stand level by level, and there is room for more of them than are
+used: a third of `maxTriangles`, plus one.
+
 Children always stand behind their parents. Going through the nodes backwards therefore visits all children before
 their parent, which is how `refitMesh` works.
 

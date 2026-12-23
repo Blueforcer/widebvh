@@ -4,6 +4,16 @@ import { traversalWGSL } from './wgsl.js';
 /** Levels the shader allows for the tree over the instances. */
 const TOP_DEPTH = 16;
 
+/**
+ * Levels a tree from the graphics card over at most `count` triangles may have, for the stack of the shader. Balanced,
+ * log2 / 3 would do. What is above that is room for trees that follow the geometry, and the builder keeps to the limit.
+ */
+export const levelsFor = count => 6 + Math.ceil(Math.log2(Math.max(2, count)) / 2);
+/** Nodes such a tree needs at most: every node has at least four children, or holds at least four triangles. */
+const nodesFor = count => Math.floor(count / 3) + 1;
+/** One box in the form of `hullOf`. */
+const hullFrom = b => { if (b?.length !== 6) throw new RangeError('With instances, a mesh from the graphics card needs bounds: lowest and highest corner it will ever reach'); return Float32Array.from([0, 1, 2, 3, 4, 5], k => k < 3 ? (b[k] + b[k + 3]) / 2 : (b[k] - b[k - 3]) / 2); };
+
 /** Limits to request from the adapter so that large scenes fit: `adapter.requestDevice({ requiredLimits: requiredLimits(adapter) })`. */
 export const requiredLimits = adapter => ({ maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize });
 
@@ -20,6 +30,8 @@ function invertRows(m, out, o) {
  *
  * Without `maxInstances` there is exactly one mesh and one level. With it every mesh can appear any number of times
  * with its own matrix, and `setInstances` may be called every frame.
+ *
+ * In place of a mesh there may be room for one, `{ maxTriangles, bounds }`, to be filled by a `BvhBuilder`.
  */
 export class BvhScene {
   constructor(device, { meshes, maxInstances = 0, label = 'widebvh' }) {
@@ -27,23 +39,26 @@ export class BvhScene {
     // Instances stand among the nodes. A node has at least two children, so there are always fewer nodes than instances
     const top = maxInstances * 2; let nodes = top, triangles = 0;
     this.device = device; this.maxInstances = maxInstances; this.count = 0;
-    this.meshes = meshes.map(m => { const r = { root: nodes, first: triangles, nodeCount: m.nodeCount, triangleCount: m.triangleCount }; nodes += m.nodeCount; triangles += Math.max(1, m.triangleCount); return r; });
+    this.meshes = meshes.map(m => { if (!m.nodes && !(m.maxTriangles > 0)) throw new RangeError('A mesh is what buildMesh returns, or { maxTriangles } above 0'); const maxTriangles = m.maxTriangles && Math.ceil(m.maxTriangles), r = { root: nodes, first: triangles, maxTriangles, nodeCount: maxTriangles ? nodesFor(maxTriangles) : m.nodeCount, triangleCount: maxTriangles ?? m.triangleCount }; nodes += r.nodeCount; triangles += Math.max(1, r.triangleCount); return r; });
     const make = (name, size) => {
       const most = Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize); if (size > most) throw new RangeError(`The ${name} need ${size} bytes in one buffer, this device allows ${most}. Request it with requiredLimits(adapter)`);
-      return device.createBuffer({ label: `${label} ${name}`, size, usage: 0x80 | 0x8 });   // STORAGE | COPY_DST
+      return device.createBuffer({ label: `${label} ${name}`, size, usage: 0x80 | 0x8 | 0x4 });   // STORAGE | COPY_DST | COPY_SRC
     };
     this.nodes = make('nodes', nodes * 80); this.triangles = make('triangles', triangles * 48);
-    this.stack = Math.max(...meshes.map(m => m.depth)) + (maxInstances ? TOP_DEPTH : 0); meshes.forEach((m, i) => this.updateMesh(i, m));
+    this.stack = Math.max(...meshes.map(m => m.maxTriangles ? levelsFor(m.maxTriangles) : m.depth)) + (maxInstances ? TOP_DEPTH : 0); meshes.forEach((m, i) => { if (!m.maxTriangles) this.updateMesh(i, m); else if (maxInstances) this.setBounds(i, m.bounds); });
     if (maxInstances) { this.u32 = new Uint32Array(maxInstances * 40); this.f32 = new Float32Array(this.u32.buffer); this.boxes = new Float32Array(maxInstances * 6); this.setInstances([]); }
   }
 
   /** Upload a mesh again after `refitMesh`. A rebuilt one fits only if it has as many nodes and triangles as before. */
   updateMesh(index, mesh) {
-    const at = this.meshes[index], queue = this.device.queue; if (!at || mesh.nodeCount !== at.nodeCount || mesh.triangleCount !== at.triangleCount) throw new RangeError('The mesh does not fit into the place of the old one');
+    const at = this.meshes[index], queue = this.device.queue; if (!at || at.maxTriangles || mesh.nodeCount !== at.nodeCount || mesh.triangleCount !== at.triangleCount) throw new RangeError('The mesh does not fit into the place of the old one');
     at.hull = this.maxInstances ? hullOf(mesh) : null; let nodes = mesh.nodes;
     if (at.root || at.first) { nodes = nodes.slice(); for (let i = 0; i < nodes.length; i += 20) { nodes[i + 4] += at.root; nodes[i + 5] += at.first; } }
     queue.writeBuffer(this.nodes, at.root * 80, nodes); queue.writeBuffer(this.triangles, at.first * 48, mesh.triangles);
   }
+
+  /** Another box for a mesh from the graphics card. It counts from the next `setInstances` on. */
+  setBounds(index, bounds) { this.meshes[index].hull = hullFrom(bounds); }
 
   /**
    * Place the instances: `{ mesh, matrix, id, mask }`. `matrix` leads from the mesh to the world, column by column.

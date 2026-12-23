@@ -122,9 +122,17 @@ export interface Instance {
   mask?: number;
 }
 
+/** Room for a mesh that a `BvhBuilder` fills on the graphics card. */
+export interface GpuMesh {
+  /** The most triangles it will ever have. */
+  maxTriangles: number;
+  /** Lowest corner and highest corner it will ever reach. Only needed with `maxInstances`. */
+  bounds?: ArrayLike<number>;
+}
+
 /** The buffers on the graphics card. */
 export class BvhScene {
-  constructor(device: GPUDevice, options: { meshes: BvhMesh[]; maxInstances?: number; label?: string });
+  constructor(device: GPUDevice, options: { meshes: (BvhMesh | GpuMesh)[]; maxInstances?: number; label?: string });
   readonly nodes: GPUBuffer;
   readonly triangles: GPUBuffer;
   /** Entries the stack of the shader needs. */
@@ -133,10 +141,53 @@ export class BvhScene {
   setInstances(instances: Instance[]): void;
   /** Upload a mesh again after `refitMesh`. */
   updateMesh(index: number, mesh: BvhMesh): void;
+  /** Another box for a `GpuMesh`. It counts from the next `setInstances` on. */
+  setBounds(index: number, bounds: ArrayLike<number>): void;
   /** The shader text that fits these buffers. */
   wgsl(options?: TraversalOptions): string;
   layoutEntries(binding?: number, visibility?: number): GPUBindGroupLayoutEntry[];
   bindEntries(binding?: number): GPUBindGroupEntry[];
+  destroy(): void;
+}
+
+/** Triangles in buffers with the usage `STORAGE`. */
+export interface GeometryBuffers {
+  /** Corner coordinates, 32-bit floats. */
+  positions: GPUBuffer;
+  /** Three corners per triangle. Without it every three corners in a row are one triangle. */
+  indices?: GPUBuffer | null;
+  /** Default `uint32`. */
+  indexFormat?: GPUIndexFormat;
+  /** Floats from one corner to the next, for interleaved data. Default 3. */
+  stride?: number;
+  /** Place of the first coordinate, in floats. Default 0. */
+  offset?: number;
+  /** How many triangles. Default: as many as the buffers hold. */
+  count?: number;
+}
+
+/**
+ * Builds trees on the graphics card, for geometry that changes there every frame. Holds working memory for one build at a
+ * time, about 113 bytes per triangle. Any number of meshes can share it. Needs no optional features.
+ */
+export class BvhBuilder {
+  private constructor();
+  /** Compiles the shaders. `maxTriangles` is the size of the largest mesh, at most 12 million. */
+  static create(device: GPUDevice, options: { maxTriangles: number }): Promise<BvhBuilder>;
+  readonly maxTriangles: number;
+  /** Prepare the build of mesh `index` of a scene, which has to be a `GpuMesh`. */
+  prepare(scene: BvhScene, index: number, geometry: GeometryBuffers): BvhBuild;
+  destroy(): void;
+}
+
+export interface BvhBuild {
+  /**
+   * Record the build into a compute pass, which may also move the corners before and trace rays afterwards. The pipeline
+   * and bind groups 0 and 1 are others then.
+   */
+  encode(pass: GPUComputePassEncoder): void;
+  /** Another number of triangles from the next submit on. */
+  setCount(count: number): void;
   destroy(): void;
 }
 

@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
+- Trees built on the graphics card, for geometry that changes there every frame: `BvhBuilder`. A scene takes
+  `{ maxTriangles, bounds }` in place of a mesh.
 - Distance queries: `bvhNearest(point, reach)` in the shader, `nearestPoint(mesh, point, reach)` on the processor.
   `bvhPoint(hit)` tells where in the world a hit is.
 - `bvhAny` is faster, up to two and a half times where nearly every ray hits something: every node remembers its largest

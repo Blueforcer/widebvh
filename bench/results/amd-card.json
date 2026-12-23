@@ -1,0 +1,731 @@
+{
+ "adapter": {
+  "vendor": "amd",
+  "architecture": "rdna-2",
+  "description": ""
+ },
+ "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+ "tables": [
+  {
+   "scene": "Dragon with cloth",
+   "triangles": 134995,
+   "hit": [
+    0.539,
+    0.102,
+    0.015
+   ],
+   "rows": [
+    {
+     "name": "widebvh, built on the processor",
+     "ms": [
+      12.7,
+      27.9,
+      10.4
+     ],
+     "rate": [
+      82,
+      38,
+      101
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 35,
+     "oneThreadMs": 41,
+     "nodeMB": 1.2,
+     "MB": 7.7
+    },
+    {
+     "name": "widebvh, built on the card",
+     "ms": [
+      14.4,
+      34.2,
+      9.541
+     ],
+     "rate": [
+      73,
+      31,
+      110
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 9.2,
+     "nodeMB": 3.6,
+     "MB": 10.1
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, quantized",
+     "ms": [
+      33.6,
+      84.9,
+      24.4
+     ],
+     "rate": [
+      31,
+      12,
+      43
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 10,
+     "nodeMB": 2.4,
+     "MB": 8.9
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, f32",
+     "ms": [
+      27.4,
+      69.8,
+      20.1
+     ],
+     "rate": [
+      38,
+      15,
+      52
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 10,
+     "nodeMB": 4.8,
+     "MB": 11.3
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, cwbvh8 folded",
+     "ms": [
+      19.8,
+      54.8,
+      13.5
+     ],
+     "rate": [
+      53,
+      19,
+      78
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 22,
+     "nodeMB": 1,
+     "MB": 7.5
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, quantized",
+     "ms": [
+      35.1,
+      85.4,
+      25.3
+     ],
+     "rate": [
+      30,
+      12,
+      41
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 7.65,
+     "nodeMB": 2.6,
+     "MB": 9
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, f32",
+     "ms": [
+      29.1,
+      70.7,
+      21.3
+     ],
+     "rate": [
+      36,
+      15,
+      49
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 7.66,
+     "nodeMB": 5.1,
+     "MB": 11.6
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, cwbvh8 folded",
+     "ms": [
+      20.2,
+      58.4,
+      14.7
+     ],
+     "rate": [
+      52,
+      18,
+      71
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 21,
+     "nodeMB": 1,
+     "MB": 7.5
+    }
+   ]
+  },
+  {
+   "scene": "Sponza",
+   "triangles": 262267,
+   "hit": [
+    0.962,
+    0.929,
+    0.833
+   ],
+   "rows": [
+    {
+     "name": "widebvh, built on the processor",
+     "ms": [
+      49.8,
+      119.9,
+      25.5
+     ],
+     "rate": [
+      21,
+      8.7,
+      41
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 57,
+     "oneThreadMs": 80,
+     "nodeMB": 2.2,
+     "MB": 14.8
+    },
+    {
+     "name": "widebvh, built on the card",
+     "ms": [
+      40.3,
+      110.1,
+      18.9
+     ],
+     "rate": [
+      26,
+      9.5,
+      55
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 16,
+     "nodeMB": 7,
+     "MB": 19.6
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, quantized",
+     "ms": [
+      103.4,
+      292.3,
+      48.9
+     ],
+     "rate": [
+      10,
+      3.6,
+      21
+     ],
+     "differs": [
+      0,
+      13,
+      0
+     ],
+     "buildMs": 18,
+     "nodeMB": 4.3,
+     "MB": 16.9
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, f32",
+     "ms": [
+      85,
+      246.3,
+      39.2
+     ],
+     "rate": [
+      12,
+      4.3,
+      27
+     ],
+     "differs": [
+      0,
+      13,
+      0
+     ],
+     "buildMs": 18,
+     "nodeMB": 8.6,
+     "MB": 21.2
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, cwbvh8 folded",
+     "ms": [
+      56.6,
+      190.7,
+      26.1
+     ],
+     "rate": [
+      19,
+      5.5,
+      40
+     ],
+     "differs": [
+      0,
+      13,
+      0
+     ],
+     "buildMs": 41,
+     "nodeMB": 2,
+     "MB": 14.6
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, quantized",
+     "ms": [
+      132.2,
+      363.1,
+      79.2
+     ],
+     "rate": [
+      7.9,
+      2.9,
+      13
+     ],
+     "differs": [
+      0,
+      13,
+      0
+     ],
+     "buildMs": 13,
+     "nodeMB": 4.7,
+     "MB": 17.2
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, f32",
+     "ms": [
+      107.6,
+      306.3,
+      65.1
+     ],
+     "rate": [
+      9.7,
+      3.4,
+      16
+     ],
+     "differs": [
+      0,
+      13,
+      0
+     ],
+     "buildMs": 13,
+     "nodeMB": 9.3,
+     "MB": 21.9
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, cwbvh8 folded",
+     "ms": [
+      78,
+      224.9,
+      38.9
+     ],
+     "rate": [
+      13,
+      4.7,
+      27
+     ],
+     "differs": [
+      0,
+      13,
+      0
+     ],
+     "buildMs": 37,
+     "nodeMB": 2.1,
+     "MB": 14.7
+    }
+   ]
+  },
+  {
+   "scene": "Wood",
+   "triangles": 2397200,
+   "hit": [
+    0.799,
+    0.579,
+    0.493
+   ],
+   "rows": [
+    {
+     "name": "widebvh, built on the processor",
+     "ms": [
+      77.9,
+      149.1,
+      39.7
+     ],
+     "rate": [
+      13,
+      7,
+      26
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 480,
+     "oneThreadMs": 835,
+     "nodeMB": 26.8,
+     "MB": 141.9
+    },
+    {
+     "name": "widebvh, built on the card",
+     "ms": [
+      82.8,
+      167.5,
+      42.4
+     ],
+     "rate": [
+      13,
+      6.3,
+      25
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 160,
+     "nodeMB": 63.9,
+     "MB": 179
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, quantized",
+     "ms": [
+      169.1,
+      411.2,
+      116.8
+     ],
+     "rate": [
+      6.2,
+      2.6,
+      9
+     ],
+     "differs": [
+      5,
+      2,
+      2
+     ],
+     "buildMs": 194,
+     "nodeMB": 63,
+     "MB": 178
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, f32",
+     "ms": [
+      137.7,
+      337.9,
+      95.3
+     ],
+     "rate": [
+      7.6,
+      3.1,
+      11
+     ],
+     "differs": [
+      5,
+      2,
+      2
+     ],
+     "buildMs": 194,
+     "nodeMB": 126,
+     "MB": 241
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, cwbvh8 folded",
+     "ms": [
+      119.3,
+      291.9,
+      60.6
+     ],
+     "rate": [
+      8.8,
+      3.6,
+      17
+     ],
+     "differs": [
+      5,
+      2,
+      2
+     ],
+     "buildMs": 433,
+     "nodeMB": 18.7,
+     "MB": 133.8
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, quantized",
+     "ms": [
+      180.1,
+      449.8,
+      126.4
+     ],
+     "rate": [
+      5.8,
+      2.3,
+      8.3
+     ],
+     "differs": [
+      5,
+      2,
+      2
+     ],
+     "buildMs": 136,
+     "nodeMB": 64,
+     "MB": 179
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, f32",
+     "ms": [
+      144.6,
+      369.5,
+      103
+     ],
+     "rate": [
+      7.3,
+      2.8,
+      10
+     ],
+     "differs": [
+      5,
+      2,
+      2
+     ],
+     "buildMs": 136,
+     "nodeMB": 127.9,
+     "MB": 243
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, cwbvh8 folded",
+     "ms": [
+      117.7,
+      315.8,
+      67.3
+     ],
+     "rate": [
+      8.9,
+      3.3,
+      16
+     ],
+     "differs": [
+      5,
+      2,
+      2
+     ],
+     "buildMs": 379,
+     "nodeMB": 17.9,
+     "MB": 133
+    }
+   ]
+  },
+  {
+   "scene": "Random triangles",
+   "triangles": 1000000,
+   "hit": [
+    1,
+    1,
+    1
+   ],
+   "rows": [
+    {
+     "name": "widebvh, built on the processor",
+     "ms": [
+      101.2,
+      247.8,
+      15.6
+     ],
+     "rate": [
+      10,
+      4.2,
+      67
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 204,
+     "oneThreadMs": 437,
+     "nodeMB": 12.3,
+     "MB": 60.3
+    },
+    {
+     "name": "widebvh, built on the card",
+     "ms": [
+      99.8,
+      252.7,
+      21.1
+     ],
+     "rate": [
+      11,
+      4.1,
+      50
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 74,
+     "nodeMB": 26.7,
+     "MB": 74.7
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, quantized",
+     "ms": [
+      218.9,
+      838.1,
+      40.1
+     ],
+     "rate": [
+      4.8,
+      1.3,
+      26
+     ],
+     "differs": [
+      0,
+      1,
+      0
+     ],
+     "buildMs": 96,
+     "nodeMB": 29.1,
+     "MB": 77.1
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, f32",
+     "ms": [
+      172.8,
+      723.5,
+      31.6
+     ],
+     "rate": [
+      6.1,
+      1.4,
+      33
+     ],
+     "differs": [
+      0,
+      1,
+      0
+     ],
+     "buildMs": 94,
+     "nodeMB": 58.3,
+     "MB": 106.3
+    },
+    {
+     "name": "@pmndrs/bvh, H-PLOC, cwbvh8 folded",
+     "ms": [
+      116.9,
+      385.6,
+      59.8
+     ],
+     "rate": [
+      9,
+      2.7,
+      18
+     ],
+     "differs": [
+      0,
+      1,
+      0
+     ],
+     "buildMs": 206,
+     "nodeMB": 8.1,
+     "MB": 56.1
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, quantized",
+     "ms": [
+      260,
+      1140.1,
+      48.9
+     ],
+     "rate": [
+      4,
+      0.9,
+      21
+     ],
+     "differs": [
+      0,
+      1,
+      0
+     ],
+     "buildMs": 64,
+     "nodeMB": 28.3,
+     "MB": 76.3
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, f32",
+     "ms": [
+      204.8,
+      989.9,
+      38.6
+     ],
+     "rate": [
+      5.1,
+      1.1,
+      27
+     ],
+     "differs": [
+      0,
+      1,
+      0
+     ],
+     "buildMs": 65,
+     "nodeMB": 56.5,
+     "MB": 104.5
+    },
+    {
+     "name": "@pmndrs/bvh, LBVH, cwbvh8 folded",
+     "ms": [
+      145.5,
+      478.3,
+      46.9
+     ],
+     "rate": [
+      7.2,
+      2.2,
+      22
+     ],
+     "differs": [
+      0,
+      1,
+      0
+     ],
+     "buildMs": 165,
+     "nodeMB": 8.3,
+     "MB": 56.3
+    }
+   ]
+  }
+ ],
+ "problems": []
+}

@@ -179,6 +179,128 @@ other libraries give no such guarantee either.
 | @pmndrs/bvh, cwbvh8 folded | 1.5 | 0.3 | 1.6 | 695 ms | 65.4 MB |
 | three-mesh-bvh/webgpu | 1.5 | 0.6 | 2 | 1,198 ms | 96.8 MB |
 
+## Trees built on the graphics card
+
+For geometry that changes every frame, see [the README](../README.md#geometry-that-lives-on-the-graphics-card). The rays are
+the same as above.
+
+* **Build** is the time of the graphics card from the corners to the finished tree. The same mesh is built over and over
+  for half a second, so that the card is awake, and then the median of 15 builds counts (5 on the integrated card).
+* @pmndrs/bvh has two builders, H-PLOC for good trees and LBVH for quick ones. Both make binary trees and need the
+  optional feature `subgroups`. Eight-wide nodes are a second step there, out of a tree with at most three triangles per
+  leaf, and its time is included. Turning a tree into the quantized format is not included.
+* **Memory** counts what is reserved. A tree from the card may need up to a third as many nodes as it has triangles, and
+  only the card knows how many it became. On top of that comes the working memory of the builder, 113 bytes per triangle.
+* The first row of each table is the tree from the processor, for comparison. Bold are the best among the others.
+
+### Built on the card: GeForce RTX 5090
+
+**Dragon with cloth**, 134,995 triangles
+
+| Million rays per second | Camera | Bounce | Shadow | Build | Memory |
+|---|--:|--:|--:|--:|--:|
+| widebvh, built on the processor | 7,699 | 4,234 | 8,653 | 35 ms | 7.7 MB |
+| widebvh, built on the card | **7,996** | **3,440** | **8,832** | 0.6 ms | 10.1 MB |
+| @pmndrs/bvh, H-PLOC, quantized | 4,119 | 1,749 | 4,075 | 0.59 ms | 8.9 MB |
+| @pmndrs/bvh, H-PLOC, f32 | 4,520 | 2,116 | 4,311 | 0.63 ms | 11.3 MB |
+| @pmndrs/bvh, H-PLOC, cwbvh8 folded | 5,552 | 2,344 | 6,131 | 1.76 ms | 7.5 MB |
+| @pmndrs/bvh, LBVH, quantized | 3,821 | 1,739 | 3,691 | 0.32 ms | 9 MB |
+| @pmndrs/bvh, LBVH, f32 | 4,191 | 2,107 | 3,872 | 0.33 ms | 11.6 MB |
+| @pmndrs/bvh, LBVH, cwbvh8 folded | 5,765 | 2,252 | 5,880 | 1.51 ms | 7.5 MB |
+
+**Sponza**, 262,267 triangles
+
+| Million rays per second | Camera | Bounce | Shadow | Build | Memory |
+|---|--:|--:|--:|--:|--:|
+| widebvh, built on the processor | 2,490 | 1,161 | 4,651 | 60 ms | 14.8 MB |
+| widebvh, built on the card | **2,999** | **1,250** | **5,834** | 0.78 ms | 19.6 MB |
+| @pmndrs/bvh, H-PLOC, quantized | 1,306 | 529 | 2,876 | 0.67 ms | 16.9 MB |
+| @pmndrs/bvh, H-PLOC, f32 | 1,509 | 598 | 3,110 | 0.67 ms | 21.2 MB |
+| @pmndrs/bvh, H-PLOC, cwbvh8 folded | 2,262 | 826 | 4,326 | 2.26 ms | 14.6 MB |
+| @pmndrs/bvh, LBVH, quantized | 1,092 | 426 | 1,854 | 0.41 ms | 17.2 MB |
+| @pmndrs/bvh, LBVH, f32 | 1,272 | 479 | 2,071 | 0.41 ms | 21.9 MB |
+| @pmndrs/bvh, LBVH, cwbvh8 folded | 1,596 | 702 | 2,925 | 1.96 ms | 14.7 MB |
+
+**Wood**, 2,397,200 triangles
+
+| Million rays per second | Camera | Bounce | Shadow | Build | Memory |
+|---|--:|--:|--:|--:|--:|
+| widebvh, built on the processor | 1,667 | 894 | 3,239 | 461 ms | 141.9 MB |
+| widebvh, built on the card | **1,538** | **767** | **2,825** | 1.91 ms | 179 MB |
+| @pmndrs/bvh, H-PLOC, quantized | 876 | 375 | 1,278 | 2.6 ms | 178 MB |
+| @pmndrs/bvh, H-PLOC, f32 | 1,055 | 440 | 1,392 | 2.6 ms | 241 MB |
+| @pmndrs/bvh, H-PLOC, cwbvh8 folded | 1,119 | 519 | 1,987 | 6.22 ms | 133.8 MB |
+| @pmndrs/bvh, LBVH, quantized | 834 | 341 | 1,204 | 1.96 ms | 179 MB |
+| @pmndrs/bvh, LBVH, f32 | 1,023 | 401 | 1,322 | 1.95 ms | 243 MB |
+| @pmndrs/bvh, LBVH, cwbvh8 folded | 1,111 | 480 | 1,811 | 5.52 ms | 133 MB |
+
+**Random triangles**, 1,000,000 triangles
+
+| Million rays per second | Camera | Bounce | Shadow | Build | Memory |
+|---|--:|--:|--:|--:|--:|
+| widebvh, built on the processor | 1,281 | 573 | 8,113 | 210 ms | 60.3 MB |
+| widebvh, built on the card | **1,305** | **543** | **5,617** | 1.05 ms | 74.7 MB |
+| @pmndrs/bvh, H-PLOC, quantized | 836 | 167 | 4,182 | 1.25 ms | 77.1 MB |
+| @pmndrs/bvh, H-PLOC, f32 | 992 | 175 | 4,718 | 1.25 ms | 106.3 MB |
+| @pmndrs/bvh, H-PLOC, cwbvh8 folded | 1,107 | 395 | 1,969 | 3.22 ms | 56.1 MB |
+| @pmndrs/bvh, LBVH, quantized | 730 | 122 | 3,671 | 0.93 ms | 76.3 MB |
+| @pmndrs/bvh, LBVH, f32 | 864 | 125 | 4,181 | 0.94 ms | 104.5 MB |
+| @pmndrs/bvh, LBVH, cwbvh8 folded | 882 | 323 | 2,489 | 2.67 ms | 56.3 MB |
+
+### Built on the card: Radeon Graphics of a Ryzen 7 9800X3D (RDNA 2, 2 compute units)
+
+**Dragon with cloth**, 134,995 triangles
+
+| Million rays per second | Camera | Bounce | Shadow | Build | Memory |
+|---|--:|--:|--:|--:|--:|
+| widebvh, built on the processor | 82 | 38 | 101 | 35 ms | 7.7 MB |
+| widebvh, built on the card | **73** | **31** | **110** | 9.2 ms | 10.1 MB |
+| @pmndrs/bvh, H-PLOC, quantized | 31 | 12 | 43 | 10 ms | 8.9 MB |
+| @pmndrs/bvh, H-PLOC, f32 | 38 | 15 | 52 | 10 ms | 11.3 MB |
+| @pmndrs/bvh, H-PLOC, cwbvh8 folded | 53 | 19 | 78 | 22 ms | 7.5 MB |
+| @pmndrs/bvh, LBVH, quantized | 30 | 12 | 41 | 7.65 ms | 9 MB |
+| @pmndrs/bvh, LBVH, f32 | 36 | 15 | 49 | 7.66 ms | 11.6 MB |
+| @pmndrs/bvh, LBVH, cwbvh8 folded | 52 | 18 | 71 | 21 ms | 7.5 MB |
+
+**Sponza**, 262,267 triangles
+
+| Million rays per second | Camera | Bounce | Shadow | Build | Memory |
+|---|--:|--:|--:|--:|--:|
+| widebvh, built on the processor | 21 | 8.7 | 41 | 57 ms | 14.8 MB |
+| widebvh, built on the card | **26** | **9.5** | **55** | 16 ms | 19.6 MB |
+| @pmndrs/bvh, H-PLOC, quantized | 10 | 3.6 | 21 | 18 ms | 16.9 MB |
+| @pmndrs/bvh, H-PLOC, f32 | 12 | 4.3 | 27 | 18 ms | 21.2 MB |
+| @pmndrs/bvh, H-PLOC, cwbvh8 folded | 19 | 5.5 | 40 | 41 ms | 14.6 MB |
+| @pmndrs/bvh, LBVH, quantized | 7.9 | 2.9 | 13 | 13 ms | 17.2 MB |
+| @pmndrs/bvh, LBVH, f32 | 9.7 | 3.4 | 16 | 13 ms | 21.9 MB |
+| @pmndrs/bvh, LBVH, cwbvh8 folded | 13 | 4.7 | 27 | 37 ms | 14.7 MB |
+
+**Wood**, 2,397,200 triangles
+
+| Million rays per second | Camera | Bounce | Shadow | Build | Memory |
+|---|--:|--:|--:|--:|--:|
+| widebvh, built on the processor | 13 | 7 | 26 | 480 ms | 141.9 MB |
+| widebvh, built on the card | **13** | **6.3** | **25** | 160 ms | 179 MB |
+| @pmndrs/bvh, H-PLOC, quantized | 6.2 | 2.6 | 9 | 194 ms | 178 MB |
+| @pmndrs/bvh, H-PLOC, f32 | 7.6 | 3.1 | 11 | 194 ms | 241 MB |
+| @pmndrs/bvh, H-PLOC, cwbvh8 folded | 8.8 | 3.6 | 17 | 433 ms | 133.8 MB |
+| @pmndrs/bvh, LBVH, quantized | 5.8 | 2.3 | 8.3 | 136 ms | 179 MB |
+| @pmndrs/bvh, LBVH, f32 | 7.3 | 2.8 | 10 | 136 ms | 243 MB |
+| @pmndrs/bvh, LBVH, cwbvh8 folded | 8.9 | 3.3 | 16 | 379 ms | 133 MB |
+
+**Random triangles**, 1,000,000 triangles
+
+| Million rays per second | Camera | Bounce | Shadow | Build | Memory |
+|---|--:|--:|--:|--:|--:|
+| widebvh, built on the processor | 10 | 4.2 | 67 | 204 ms | 60.3 MB |
+| widebvh, built on the card | **11** | **4.1** | **50** | 74 ms | 74.7 MB |
+| @pmndrs/bvh, H-PLOC, quantized | 4.8 | 1.3 | 26 | 96 ms | 77.1 MB |
+| @pmndrs/bvh, H-PLOC, f32 | 6.1 | 1.4 | 33 | 94 ms | 106.3 MB |
+| @pmndrs/bvh, H-PLOC, cwbvh8 folded | 9 | 2.7 | 18 | 206 ms | 56.1 MB |
+| @pmndrs/bvh, LBVH, quantized | 4 | 0.9 | 21 | 64 ms | 76.3 MB |
+| @pmndrs/bvh, LBVH, f32 | 5.1 | 1.1 | 27 | 65 ms | 104.5 MB |
+| @pmndrs/bvh, LBVH, cwbvh8 folded | 7.2 | 2.2 | 22 | 165 ms | 56.3 MB |
+
 ## Run it yourself
 
 ```sh
@@ -189,8 +311,9 @@ npm start
 ```
 
 Then open <http://localhost:8080/bench/>. Query parameters: `scenes=sponza,dragon,wood,soup,forest`, `rounds=25`,
-`parts=16` to hand over the rays in portions. Small cards need that for the forest, otherwise Windows ends the program
-because it keeps the card busy for too long. `node bench/run.mjs "scenes=sponza&rounds=9"` does the same in an invisible
+`built=gpu` for the trees built on the graphics card (every scene but the forest), `parts=16` to hand over the rays in
+portions. Small cards need that for the forest, otherwise Windows ends the program because it keeps the card busy for too
+long. `node bench/run.mjs "scenes=sponza&rounds=9"` does the same in an invisible
 Chrome and prints the numbers.
 
 Dragon and Sponza are loaded from the repository of the Khronos Group, everything else is computed.

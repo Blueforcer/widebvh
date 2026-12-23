@@ -20,6 +20,8 @@ do with them is up to you: path tracing, shadows, reflections, ambient occlusion
   [in every scene measured](#how-fast-is-it), on a large card and on a tiny integrated one.
 * **Quick to build.** 2.4 million triangles in half a second. The work is spread over web workers, without special headers,
   and the page itself pauses for no more than about a tenth of a second.
+* **Or built on the graphics card**, for geometry that changes every frame: [a million triangles in a millisecond](#geometry-that-lives-on-the-graphics-card)
+  on a large card, without optional GPU features.
 * **Watertight.** No ray slips through between two triangles that share an edge.
 * **Small in memory.** About 11 bytes per triangle for the tree, plus 48 for its corners.
 * **Instances** with any matrix, moved every frame, near ones visited first. **Refit** for meshes that deform.
@@ -138,6 +140,37 @@ scene.updateMesh(0, mesh);
 
 That is many times faster than a build. The more the shape changes the slower the rays get, so rebuild now and then.
 
+### Geometry that lives on the graphics card
+
+Skinned figures, cloth, particles, terrain from a compute shader: if the corners are on the card anyway, build the tree
+there too. Nothing comes back to the processor, and the triangles may be completely different ones every frame.
+
+```js
+const scene = new BvhScene(device, { meshes: [{ maxTriangles: 200000 }] });
+const builder = await BvhBuilder.create(device, { maxTriangles: 200000 });
+const build = builder.prepare(scene, 0, { positions: positionBuffer, indices: indexBuffer });
+
+// Every frame, in a compute pass of yours: move the corners, build, trace
+build.encode(pass);
+```
+
+Both buffers need the usage `STORAGE`. The other options are those of `buildMesh`, plus `indexFormat: 'uint16'` and
+`count`; `build.setCount(n)` changes the number of triangles later. In a scene with instances such a mesh also needs
+`bounds`, the box it will never leave, because the processor does not get to see its corners.
+
+One builder serves any number of meshes, one after the other, even within one pass. It holds about 113 bytes per
+triangle, and with the limits every device has it takes up to 1.4 million of them, with `requiredLimits` up to 12 million.
+
+| | Triangles | GeForce RTX 5090 | Integrated Radeon, 2 compute units |
+|---|--:|--:|--:|
+| Dragon with cloth | 134,995 | 0.6 ms | 9.2 ms |
+| Sponza | 262,267 | 0.78 ms | 16 ms |
+| Random triangles | 1,000,000 | 1.05 ms | 74 ms |
+| Wood | 2,397,200 | 1.91 ms | 160 ms |
+
+Compared with the tree from the processor, bounce rays run between a fifth slower and a tenth faster, and shadow rays in a
+heap of random triangles up to a third slower. So geometry that stands still is better off with `buildMesh`.
+
 ## In JavaScript
 
 | | |
@@ -147,8 +180,9 @@ That is many times faster than a build. The more the shape changes the slower th
 | `refitMesh(mesh, geometry)` | Same tree, new corners |
 | `raycast(mesh, origin, direction, tMin, tMax)` | One ray on the processor, for picking |
 | `nearestPoint(mesh, point, reach)` | Nearest point of the surface, on the processor |
-| `new BvhScene(device, { meshes, maxInstances })` | The buffers, `wgsl()`, `bindEntries()`, `layoutEntries()`, `setInstances()`, `updateMesh()`, `destroy()` |
+| `new BvhScene(device, { meshes, maxInstances })` | The buffers, `wgsl()`, `bindEntries()`, `layoutEntries()`, `setInstances()`, `updateMesh()`, `setBounds()`, `destroy()` |
 | `traversalWGSL(options)` | Only the shader text, for buffers of your own |
+| `await BvhBuilder.create(device, { maxTriangles })` | Builder on the graphics card. `prepare(scene, index, buffers)` returns `{ encode(pass), setCount(count), destroy() }` |
 | `requiredLimits(adapter)` | Ask for these, otherwise a buffer ends at 128 MB, or about 2.7 million triangles |
 
 [index.d.ts](index.d.ts) describes every option, [docs/format.md](docs/format.md) every bit in the buffers.
@@ -169,10 +203,13 @@ as a file and pass `createWorker: () => new Worker('/widebvh-worker.js')`, or bu
 
 Bounce rays are the hard case: they start anywhere and fly in all directions, as in every path tracer after the first
 hit. [docs/benchmark.md](docs/benchmark.md) has all numbers: camera, bounce and shadow rays, build times and memory for
-every format of the other libraries.
+every format of the other libraries, and the trees built on the graphics card.
 
 Where widebvh is **not** ahead: builds on a single thread. The binary tree of @pmndrs/bvh, made by tinybvh, takes about
 the same time there, for some meshes a tenth less. Its own eight-wide format takes twice as long.
+On the graphics card its LBVH builder makes binary trees sooner, for small meshes in half the time, and its H-PLOC builder
+takes about as long as the one here. Bounce rays are 1.4 to 1.8 times as fast in the trees from here as in the best that
+either of the two makes.
 
 Please take the numbers for what they are: two graphics cards in one computer, measured by the author of one of the
 candidates. You can [run the benchmark](docs/benchmark.md#run-it-yourself) in your browser. If it says something else on
@@ -193,6 +230,11 @@ your hardware, open an issue.
   Every node remembers its largest child, and `bvhAny` goes there first.
 * **Workers without shared memory.** Each takes a part of the primitives, builds its subtree and reports only the prices
   the folding needs. The result is the same tree a single thread would build.
+* **No surprises on the graphics card.** The builder there sorts the triangles along a Morton curve and lets neighbours
+  grow together (PLOC, after [Meister and Bittner 2018](https://doi.org/10.1109/TVCG.2017.2669983)). Usually that
+  happens over the whole list, whose length then has to be counted and compacted in every round. Here blocks of 256 shrink
+  to exactly a quarter inside one workgroup each, so all sizes are known before the first step. The folding into eight-wide
+  nodes is the same as on the processor, its prices are computed along the way.
 * **A watertight test that survives compilers.** The usual sign tests subtract two products, and a compiler may fuse one
   of them into the subtraction, so two neighbouring triangles can both refuse a ray. widebvh compares the products
   instead.
@@ -203,7 +245,7 @@ your hardware, open an issue.
 
 `npm test` checks the structure of the trees, that both builders and any number of workers make the same one, and compares
 the processor with a search through all triangles. It does the same in Chrome on the graphics card: every ray and every
-point against every triangle, with instances, masks, culling and refit. Thousands of rays aimed exactly at edges and
+point against every triangle, with instances, masks, culling, refit, and trees built on the card. Thousands of rays aimed exactly at edges and
 corners of a closed surface must not get out.
 
 ## Browsers
@@ -216,7 +258,8 @@ To Henri Ylitie, Tero Karras and Samuli Laine for the node format, to Jacco Bikk
 [tinybvh](https://github.com/jbikker/tinybvh) and his articles, to Sven Woop, Carsten Benthin and Ingo Wald for the
 watertight test, and to Garrett Johnson and Poimandres for [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh)
 and [@pmndrs/bvh](https://github.com/pmndrs/bvh), which are excellent and do much that this library does not, such as
-trees built on the graphics card and distance queries.
+ready-made parts for three.js and Babylon.js. To Daniel Meister and Jiří Bittner for the idea behind the builder on the
+graphics card.
 
 widebvh grew out of the ray tracing of a racing game.
 
