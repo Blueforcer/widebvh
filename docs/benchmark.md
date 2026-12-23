@@ -113,72 +113,71 @@ other libraries give no such guarantee either.
 
 | Million rays per second | Camera | Bounce | Shadow | Build | Memory |
 |---|--:|--:|--:|--:|--:|
-| widebvh | 904 | 381 | 1,229 | 104 ms | 7.7 MB |
-| widebvh, watertight: false | **1,018** | **430** | **1,348** | 104 ms | 7.7 MB |
-| @pmndrs/bvh, quantized folded | 346 | 142 | 461 | 68 ms | 8.8 MB |
-| @pmndrs/bvh, cwbvh8 | 550 | 206 | 776 | 111 ms | 7.5 MB |
-| @pmndrs/bvh, quantized (default) | 349 | 142 | 454 | 62 ms | 8.8 MB |
-| @pmndrs/bvh, f32 | 422 | 172 | 559 | 59 ms | 11.2 MB |
-| @pmndrs/bvh, bvh4 | 536 | 204 | 630 | 75 ms | 8.4 MB |
-| @pmndrs/bvh, cwbvh8 folded | 568 | 215 | 806 | 85 ms | 7.5 MB |
-| three-mesh-bvh/webgpu | 461 | 150 | 626 | 160 ms | 10.6 MB |
+| widebvh | 90 | 38 | 123 | 104 ms | 7.7 MB |
+| widebvh, watertight: false | **102** | **43** | **135** | 104 ms | 7.7 MB |
+| @pmndrs/bvh, quantized folded | 35 | 14 | 46 | 68 ms | 8.8 MB |
+| @pmndrs/bvh, cwbvh8 | 55 | 21 | 78 | 111 ms | 7.5 MB |
+| @pmndrs/bvh, quantized (default) | 35 | 14 | 45 | 62 ms | 8.8 MB |
+| @pmndrs/bvh, f32 | 42 | 17 | 56 | 59 ms | 11.2 MB |
+| @pmndrs/bvh, bvh4 | 54 | 20 | 63 | 75 ms | 8.4 MB |
+| @pmndrs/bvh, cwbvh8 folded | 57 | 21 | 81 | 85 ms | 7.5 MB |
+| three-mesh-bvh/webgpu | 46 | 15 | 63 | 160 ms | 10.6 MB |
 
 **Sponza**, 262,267 triangles
 
 | Million rays per second | Camera | Bounce | Shadow | Build | Memory |
 |---|--:|--:|--:|--:|--:|
-| widebvh | 210 | 86 | 371 | 148 ms | 14.8 MB |
-| widebvh, watertight: false | **229** | **102** | **399** | 148 ms | 14.8 MB |
-| @pmndrs/bvh, quantized folded | 109 | 40 | 173 | 123 ms | 16.8 MB |
-| @pmndrs/bvh, cwbvh8 | 151 | 49 | 322 | 240 ms | 14.6 MB |
-| @pmndrs/bvh, quantized (default) | 110 | 40 | 163 | 83 ms | 16.8 MB |
-| @pmndrs/bvh, f32 | 134 | 47 | 199 | 70 ms | 21 MB |
-| @pmndrs/bvh, bvh4 | 167 | 47 | 249 | 128 ms | 16 MB |
-| @pmndrs/bvh, cwbvh8 folded | 160 | 50 | 348 | 154 ms | 14.6 MB |
-| three-mesh-bvh/webgpu | 119 | 28 | 183 | 306 ms | 20.5 MB |
+| widebvh | 21 | 8.6 | 37 | 148 ms | 14.8 MB |
+| widebvh, watertight: false | **23** | **10** | **40** | 148 ms | 14.8 MB |
+| @pmndrs/bvh, quantized folded | 11 | 4 | 17 | 123 ms | 16.8 MB |
+| @pmndrs/bvh, cwbvh8 | 15 | 4.9 | 32 | 240 ms | 14.6 MB |
+| @pmndrs/bvh, quantized (default) | 11 | 4 | 16 | 83 ms | 16.8 MB |
+| @pmndrs/bvh, f32 | 13 | 4.7 | 20 | 70 ms | 21 MB |
+| @pmndrs/bvh, bvh4 | 17 | 4.7 | 25 | 128 ms | 16 MB |
+| @pmndrs/bvh, cwbvh8 folded | 16 | 5 | 35 | 154 ms | 14.6 MB |
+| three-mesh-bvh/webgpu | 12 | 2.8 | 18 | 306 ms | 20.5 MB |
 
 **Wood**, 2,397,200 triangles
 
 | Million rays per second | Camera | Bounce | Shadow | Build | Memory |
 |---|--:|--:|--:|--:|--:|
-| widebvh | 135 | 71 | 271 | 832 ms | 141.9 MB |
-| widebvh, watertight: false | **147** | **80** | **300** | 832 ms | 141.9 MB |
-| @pmndrs/bvh, quantized folded | 60 | 25 | 85 | 1,097 ms | 176.4 MB |
-| @pmndrs/bvh, cwbvh8 | 81 | 32 | 159 | 1,772 ms | 131.9 MB |
-| @pmndrs/bvh, quantized (default) | 61 | 25 | 91 | 978 ms | 176.4 MB |
-| @pmndrs/bvh, f32 | 77 | 31 | 110 | 943 ms | 237.8 MB |
-| @pmndrs/bvh, bvh4 | 109 | 37 | 134 | 1,500 ms | 166.4 MB |
-| @pmndrs/bvh, cwbvh8 folded | 87 | 33 | 166 | 1,716 ms | 131.9 MB |
-| three-mesh-bvh/webgpu | 81 | 21 | 110 | 2,670 ms | 187.9 MB |
+| widebvh | 14 | 7 | 27 | 832 ms | 141.9 MB |
+| widebvh, watertight: false | **15** | **8** | **30** | 832 ms | 141.9 MB |
+| @pmndrs/bvh, quantized folded | 6 | 2.5 | 8.5 | 1,097 ms | 176.4 MB |
+| @pmndrs/bvh, cwbvh8 | 8.1 | 3.2 | 16 | 1,772 ms | 131.9 MB |
+| @pmndrs/bvh, quantized (default) | 6.1 | 2.5 | 9.1 | 978 ms | 176.4 MB |
+| @pmndrs/bvh, f32 | 7.7 | 3.1 | 11 | 943 ms | 237.8 MB |
+| @pmndrs/bvh, bvh4 | 11 | 3.7 | 13 | 1,500 ms | 166.4 MB |
+| @pmndrs/bvh, cwbvh8 folded | 8.7 | 3.3 | 17 | 1,716 ms | 131.9 MB |
+| three-mesh-bvh/webgpu | 8.1 | 2.1 | 11 | 2,670 ms | 187.9 MB |
 
 **Random triangles**, 1,000,000 triangles
 
 | Million rays per second | Camera | Bounce | Shadow | Build | Memory |
 |---|--:|--:|--:|--:|--:|
-| widebvh | 96 | 41 | 265 | 427 ms | 60.3 MB |
-| widebvh, watertight: false | **101** | **47** | 278 | 427 ms | 60.3 MB |
-| @pmndrs/bvh, quantized folded | 46 | 11 | 97 | 500 ms | 76.2 MB |
-| @pmndrs/bvh, cwbvh8 | 70 | 22 | 208 | 835 ms | 55.5 MB |
-| @pmndrs/bvh, quantized (default) | 47 | 11 | 241 | 458 ms | 76.2 MB |
-| @pmndrs/bvh, f32 | 59 | 13 | **300** | 441 ms | 104.4 MB |
-| @pmndrs/bvh, bvh4 | 59 | 18 | 190 | 707 ms | 72 MB |
-| @pmndrs/bvh, cwbvh8 folded | 76 | 22 | 228 | 803 ms | 55.5 MB |
-| three-mesh-bvh/webgpu | 56 | 10 | 189 | 1,092 ms | 78.9 MB |
+| widebvh | 9.6 | 4.1 | 27 | 427 ms | 60.3 MB |
+| widebvh, watertight: false | **10** | **4.7** | 28 | 427 ms | 60.3 MB |
+| @pmndrs/bvh, quantized folded | 4.6 | 1.1 | 9.7 | 500 ms | 76.2 MB |
+| @pmndrs/bvh, cwbvh8 | 6.9 | 2.2 | 21 | 835 ms | 55.5 MB |
+| @pmndrs/bvh, quantized (default) | 4.7 | 1.1 | 24 | 458 ms | 76.2 MB |
+| @pmndrs/bvh, f32 | 6 | 1.3 | **30** | 441 ms | 104.4 MB |
+| @pmndrs/bvh, bvh4 | 5.9 | 1.8 | 19 | 707 ms | 72 MB |
+| @pmndrs/bvh, cwbvh8 folded | 7.7 | 2.2 | 23 | 803 ms | 55.5 MB |
+| three-mesh-bvh/webgpu | 5.6 | 1 | 19 | 1,092 ms | 78.9 MB |
 
 **Forest, instanced**, 3,007,492,528 triangles
 
 | Million rays per second | Camera | Bounce | Shadow | Build | Memory |
 |---|--:|--:|--:|--:|--:|
-| widebvh | 20 | 10 | 33 | 806 ms | 68.4 MB |
-| widebvh, watertight: false | **23** | **11** | **37** | 806 ms | 68.4 MB |
-| @pmndrs/bvh, quantized folded | 8 | 4 | 12 | 451 ms | 75.8 MB |
-| @pmndrs/bvh, cwbvh8 | 14 | 3 | 15 | 695 ms | 65.4 MB |
-| @pmndrs/bvh, quantized (default) | 9 | 5 | 12 | 432 ms | 75.8 MB |
-| @pmndrs/bvh, f32 | 10 | 5 | 15 | 374 ms | 94.3 MB |
-| @pmndrs/bvh, bvh4 | 14 | 3 | 14 | 608 ms | 72.7 MB |
-| @pmndrs/bvh, cwbvh8 folded | 15 | 3 | 16 | 664 ms | 65.4 MB |
-| three-mesh-bvh/webgpu | 15 | 6 | 20 | 1,267 ms | 96.8 MB |
-
+| widebvh | 2 | 1 | 3.3 | 806 ms | 68.4 MB |
+| widebvh, watertight: false | **2.3** | **1.1** | **3.7** | 806 ms | 68.4 MB |
+| @pmndrs/bvh, quantized folded | 0.8 | 0.4 | 1.2 | 451 ms | 75.8 MB |
+| @pmndrs/bvh, cwbvh8 | 1.4 | 0.3 | 1.5 | 695 ms | 65.4 MB |
+| @pmndrs/bvh, quantized (default) | 0.9 | 0.5 | 1.2 | 432 ms | 75.8 MB |
+| @pmndrs/bvh, f32 | 1 | 0.5 | 1.5 | 374 ms | 94.3 MB |
+| @pmndrs/bvh, bvh4 | 1.4 | 0.3 | 1.4 | 608 ms | 72.7 MB |
+| @pmndrs/bvh, cwbvh8 folded | 1.5 | 0.3 | 1.6 | 664 ms | 65.4 MB |
+| three-mesh-bvh/webgpu | 1.5 | 0.6 | 2 | 1,267 ms | 96.8 MB |
 
 ## Run it yourself
 
