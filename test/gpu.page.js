@@ -2,7 +2,7 @@
 import { BvhBuilder, BvhScene, buildMesh, meshBounds, refitMesh, requiredLimits, traversalWGSL } from '../src/index.js';
 import { INSTANCE_TAG } from '../src/build.js';
 import { examine } from './examine.js';
-import { matrix, plane, random, soup, sphere } from './shapes.js';
+import { matrix, needles, plane, random, soup, sphere, spindle } from './shapes.js';
 
 const results = [], adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), device = await adapter.requestDevice({ requiredLimits: requiredLimits(adapter) }), problems = []; device.onuncapturederror = e => problems.push(e.error.message);
 const buffer = (data, usage = 0x80) => { const b = device.createBuffer({ size: Math.max(16, data.byteLength ?? data), usage: usage | 0xc }); if (data.byteLength) device.queue.writeBuffer(b, 0, data); return b; };
@@ -62,6 +62,11 @@ await step('options', async () => {
 });
 await step('normal', async () => { const m = build(sphere(30)), s = single(m), a = await run(s, {}, '', TREE(false), makeRays([0, 0, 0], .3, 5, true)); let wrong = 0; for (let i = 0; i < N; i++) if (!(a[i * 8 + 6] * (a[8 + 6] > 0 ? 1 : -1) > 0)) wrong++; results.push({ name: 'normals all point the same way', ok: !wrong, differs: wrong }); s.destroy(); });
 await step('refit', async () => { const g = sphere(30), m = build(g), s = single(m); refitMesh(m, { ...g, positions: sphere(30, 1.7, .4).positions }); s.updateMesh(0, m); await check('refit', s, { rays: makeRays([0, 0, 0], 1.5), count: m.triangleCount }); s.destroy(); });
+await step('split and optimize', async () => {
+  for (const o of [{ split: .3 }, { split: 3 }, { optimize: true }, { split: 1, optimize: true }]) for (const [n, g, c, r] of [['needles', needles(3000), [.5, .5, .5], .6], ['soup', soup(3000), [.5, .5, .5], .6], ['spindle', spindle(20), [0, 0, 0], 8]]) { const m = buildMesh(g, { workers: 0, ...o }), s = single(m), name = `${n}, ${JSON.stringify(o)}`; await check(name, s, { rays: makeRays(c, r), count: m.triangleCount, least: .05 }); if (o.split && n === 'needles') await checkNear(name, s, { center: c, reach: r, count: m.triangleCount }); s.destroy(); }
+  { const g = needles(2000), m = buildMesh(g, { workers: 0, split: 1 }), s = single(m); refitMesh(m, needles(2000, 8)); s.updateMesh(0, m); await check('needles, split and moved', s, { rays: makeRays([.5, .5, .5], .6), count: m.triangleCount }); s.destroy(); }
+  { const m = buildMesh(needles(400), { workers: 0, split: 2 }), r = random(17), s = new BvhScene(device, { meshes: [m], maxInstances: 9 }); s.setInstances(Array.from({ length: 9 }, () => ({ mesh: 0, matrix: matrix(r, 3) }))); await check('needles, split, instances', s, { rays: makeRays([0, 0, 0], 2), count: m.triangleCount, least: .01 }); s.destroy(); }
+});
 await step('instances', async () => {
   const r = random(11), m = build(sphere(12)), other = build(soup(300, 1, .3)); for (const n of [1, 2, 9, 60]) {
     const s = new BvhScene(device, { meshes: [m], maxInstances: n }), list = Array.from({ length: n }, (_, i) => ({ mesh: 0, matrix: matrix(r, 6), id: 1000 + i, mask: i % 3 ? 1 : 2 })); s.setInstances(list);
@@ -76,11 +81,11 @@ await step('instances', async () => {
   // Spheres inside each other, every one a little larger: the usual build would be too deep for the stack
   const small = build(sphere(4)), nest = new BvhScene(device, { meshes: [small], maxInstances: 260 }); nest.setInstances(Array.from({ length: 260 }, (_, i) => { const f = 1.2 ** i * 1e-8; return { mesh: 0, matrix: [f, 0, 0, 0, 0, f, 0, 0, 0, 0, f, 0, f / 3, 0, 0, 1] }; })); await check('260 nested instances', nest, { rays: makeRays([0, 0, 0], 1e-3), count: small.triangleCount, least: .75 }); nest.destroy();
 });
-await step('closed surface', async () => {
+await step('closed surface', async () => { for (const [shape, g, options] of [['sphere', sphere(60), {}], ['spindle in pieces', spindle(40), { split: 6 }], ['spindle, optimized', spindle(40), { split: 1, optimize: true }]]) {
   // From inside a closed surface towards its corners and edges, where rays may slip through between two triangles
-  const g = sphere(60), m = build(g), s = single(m), r = random(9), rays = new Float32Array(N * 8); for (let i = 0; i < N; i++) { const t = (r() * g.indices.length / 3 | 0) * 3, a = g.indices[t] * 3, b = g.indices[t + 1] * 3, f = i & 1 ? r() : 0, o = [0, 1, 2].map(() => (r() - .5) * .2); for (let k = 0; k < 3; k++) { rays[i * 8 + k] = o[k]; rays[i * 8 + 4 + k] = g.positions[a + k] + (g.positions[b + k] - g.positions[a + k]) * f - o[k]; } rays[i * 8 + 7] = 1e30; }
-  const lost = async o => { const a = await run(s, o, '', TREE(false), rays); let n = 0; for (let i = 0; i < N; i++) if (a[i * 8] > 1e29) n++; return n; }, plain = await lost({ watertight: false }), closed = await lost({}); results.push({ name: `rays through corners and edges: ${closed} of ${N} slip through (${plain} without watertight)`, ok: closed === 0 && plain > 0 }); s.destroy();
-});
+  const m = buildMesh(g, { workers: 0, ...options }), s = single(m), r = random(9), rays = new Float32Array(N * 8); for (let i = 0; i < N; i++) { const t = (r() * g.indices.length / 3 | 0) * 3, a = g.indices[t] * 3, b = g.indices[t + 1] * 3, f = i & 1 ? r() : 0, o = [0, 1, 2].map(() => (r() - .5) * .2); for (let k = 0; k < 3; k++) { rays[i * 8 + k] = o[k]; rays[i * 8 + 4 + k] = g.positions[a + k] + (g.positions[b + k] - g.positions[a + k]) * f - o[k]; } rays[i * 8 + 7] = 1e30; }
+  const lost = async o => { const a = await run(s, o, '', TREE(false), rays); let n = 0; for (let i = 0; i < N; i++) if (a[i * 8] > 1e29) n++; return n; }, plain = await lost({ watertight: false }), closed = await lost({}); results.push({ name: `rays through corners and edges, ${shape}: ${closed} of ${N} slip through (${plain} without watertight)`, ok: closed === 0 && plain > 0 }); s.destroy();
+} });
 /** Read back a buffer of the scene. */
 async function readBack(source) { const read = device.createBuffer({ size: source.size, usage: 9 }), e = device.createCommandEncoder(); e.copyBufferToBuffer(source, 0, read, 0, source.size); device.queue.submit([e.finish()]); await read.mapAsync(1); const r = new Uint32Array(read.getMappedRange().slice(0)); read.destroy(); return r; }
 const encode = (...jobs) => { const e = device.createCommandEncoder(), p = e.beginComputePass(); for (const j of jobs) j.encode(p); p.end(); device.queue.submit([e.finish()]); };

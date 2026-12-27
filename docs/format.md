@@ -53,6 +53,9 @@ their parent, which is how `refitMesh` works.
 Twelve words (48 bytes) in the order of the tree: first corner and the number of the triangle, second corner and 0,
 third corner and 0. A leaf never reads anything but these.
 
+In trees built with `split` a triangle may stand here several times, always whole and with the same number. The leaves
+then have boxes around parts of it.
+
 ## Instances
 
 With `maxInstances` the buffer of the nodes starts with the tree over the instances, and the meshes follow. An instance

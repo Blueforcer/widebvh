@@ -23,6 +23,19 @@ function wood(trees, leaves) {
   return Float32Array.from(P);
 }
 
+/** A hall of steel: columns, trusses and braces out of square bars, two long triangles on each side, and crates on the floor. */
+function girders() {
+  const P = [], tri = (a, b, c) => P.push(...a, ...b, ...c), sub = (a, b) => a.map((v, k) => v - b[k]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
+  const bar = (a, b, w) => { const d = unit(sub(b, a)), s = unit(cross(d, Math.abs(d[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), u = cross(s, d), at = (p, i) => p.map((v, k) => v + ((i & 1 ? 1 : -1) * s[k] + (i & 2 ? 1 : -1) * u[k]) * w / 2); for (const [i, j] of [[0, 1], [1, 3], [3, 2], [2, 0]]) { tri(at(a, i), at(b, i), at(b, j)); tri(at(a, i), at(b, j), at(a, j)); } tri(at(a, 0), at(a, 1), at(a, 3)); tri(at(a, 0), at(a, 3), at(a, 2)); tri(at(b, 0), at(b, 3), at(b, 1)); tri(at(b, 0), at(b, 2), at(b, 3)); };
+  const r = random(5), L = 120, W = 40, H = 14; tri([-W, 0, -L], [-W, 0, L], [W, 0, L]); tri([-W, 0, -L], [W, 0, L], [W, 0, -L]);
+  for (let z = -L; z <= L; z += 8) { for (const x of [-W, W]) bar([x, 0, z], [x, H, z], .4); bar([-W, H, z], [0, H + 8, z], .3); bar([W, H, z], [0, H + 8, z], .3); bar([-W, H, z], [W, H, z], .3);
+    for (let i = 0; i < 10; i++) { const x = -W + i * 8, y = x => H + 8 * (1 - Math.abs(x) / W); bar([x, H, z], [x + 4, y(x + 4), z], .12); bar([x + 4, y(x + 4), z], [x + 8, H, z], .12); }
+    if (z < L) { for (const x of [-W, W]) { bar([x, 0, z], [x, H, z + 8], .12); bar([x, H, z], [x, 0, z + 8], .12); } for (let i = 0; i < 10; i++) { const x = -W + i * 8, y = x => H + 8 * (1 - Math.abs(x) / W); bar([x, y(x), z], [x + 8, y(x + 8), z + 8], .08); bar([x + 8, y(x + 8), z], [x, y(x), z + 8], .08); bar([x, y(x), z], [x, y(x), z + 8], .1); } } }
+  for (let i = 0; i < 60; i++) { const a = [(r() - .5) * 70, r() * 2, (r() - .5) * 220], l = 10 + r() * 30, t = r() * 6.283; bar(a, [a[0] + l * Math.cos(t), a[1] + 4 + r() * 8, a[2] + l * Math.sin(t)], .15 + r() * .3); }
+  for (let i = 0; i < 4000; i++) { const c = [(r() - .5) * 76, r() * 3, (r() - .5) * 236], e = .2 + r() * 1.2; bar(c, [c[0] + (r() - .5) * .1, c[1] + e, c[2] + (r() - .5) * .1], e * .8); }
+  return Float32Array.from(P);
+}
+
 /** The forest of the demo: a few meshes, tens of thousands of instances. */
 async function forest() {
   const { geometries, list } = await grow(), flat = g => { if (!g.indices) return g.positions; const p = new Float32Array(g.indices.length * 3); g.indices.forEach((v, i) => { p[i * 3] = g.positions[v * 3]; p[i * 3 + 1] = g.positions[v * 3 + 1]; p[i * 3 + 2] = g.positions[v * 3 + 2]; }); return p; }; return { meshes: geometries.map(flat), instances: list };
@@ -34,5 +47,6 @@ export const SCENES = {
   dragon: { title: 'Dragon with cloth', load: () => gltf('DragonAttenuation'), auto: [.25, .3, 1], sun: [.4, .8, .45] },
   wood: { title: 'Wood', load: async () => wood(1500, 1500), eye: [0, 5, 60], target: [10, 4, 0], sun: [.4, .8, .3] },
   forest: { title: 'Forest, instanced', load: forest, eye: [3.5, 3.7, 46], target: [3.5, 4.4, 30], sun: [-.33, .30, -.9] },
+  girders: { title: 'Girders', load: async () => girders(), eye: [-20, 3, 100], target: [10, 8, 0], sun: [.3, .8, .4] },
   soup: { title: 'Random triangles', load: async () => soup(1000000, 100, .012).positions, eye: [50, 50, 50], target: [90, 60, 80], sun: [.3, .8, .4] },
 };

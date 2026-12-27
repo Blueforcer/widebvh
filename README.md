@@ -16,11 +16,11 @@ WebGPU has no hardware ray tracing. widebvh gives your compute shaders the next 
 triangles and hands you three WGSL functions, `bvhClosest(ray)`, `bvhAny(ray)` and `bvhNearest(point, reach)`. What you
 do with them is up to you: path tracing, shadows, reflections, ambient occlusion, light baking, line of sight, collisions, sound.
 
-* **Fast.** 1.5 to 1.9 times the bounce rays of the fastest other WebGPU library
-  [in every scene measured](#how-fast-is-it), on a large card and on a tiny integrated one.
+* **Fast.** 1.5 to 2.1 times the bounce rays of the fastest other WebGPU library
+  [in every scene measured](#how-fast-is-it), on two large cards and on a tiny integrated one.
 * **Quick to build.** 2.4 million triangles in half a second. The work is spread over web workers, without special headers,
   and the page itself pauses for no more than about a tenth of a second.
-* **Or built on the graphics card**, for geometry that changes every frame: [a million triangles in a millisecond](#geometry-that-lives-on-the-graphics-card)
+* **Or built on the graphics card**, for geometry that changes every frame: [a million triangles in one to three milliseconds](#geometry-that-lives-on-the-graphics-card)
   on a large card, without optional GPU features.
 * **Watertight.** No ray slips through between two triangles that share an edge.
 * **Small in memory.** About 11 bytes per triangle for the tree, plus 48 for its corners.
@@ -74,6 +74,34 @@ const mesh = await buildMesh({ positions: position.array, indices: geometry.inde
 
 For interleaved attributes pass `stride` and `offset`. The matrices of `setInstances` have the layout of `Matrix4.elements`.
 
+### Geometry that stands still
+
+A building or a level is built once and traced for hours. Two options spend more on the tree to save it in the shader:
+
+```js
+const mesh = await buildMesh({ positions, indices }, { optimize: true, split: 0.3 });
+```
+
+* `optimize` moves badly placed nodes to where they cost least. That is three to four times the work of a plain build, and
+  one worker does all of it.
+* `split` puts long thin triangles that lie askew, such as struts, cables and beams, into the tree in up to 16 pieces.
+  `0.3` adds three tenths more entries, each costs 48 bytes and its part of the tree. The page itself pauses for
+  another tenth of a second per million triangles.
+
+Rays hit exactly what they hit without them. This is how much less time they take on a Radeon RX 9070 XT, camera, bounce
+and shadow rays:
+
+| | `optimize` | `split: 0.3` | Both |
+|---|--:|--:|--:|
+| Sponza | −21, −15, −14 % | −1, −8, +8 % | −22, −16, −14 % |
+| Girders | −5, −4, −12 % | −39, −42, −50 % | −42, −47, −53 % |
+| Wood | −1, 0, −1 % | −5, −7, −2 % | −4, −7, −2 % |
+| Dragon with cloth | 0, +3, −2 % | −1, 0, +4 % | 0, 0, +2 % |
+| Random triangles | +1, −6, +57 % | −23, −25, +15 % | −20, −27, −20 % |
+
+Finely meshed surfaces gain nothing, and now and then one kind of ray even loses, so try it with your own mesh before
+you pay for it. [docs/benchmark.md](docs/benchmark.md#options-of-buildmesh) has the build times.
+
 ## In the shader
 
 ```wgsl
@@ -111,7 +139,7 @@ instances too, distances are those of the world even if an instance is stretched
 | `prefix` | `'bvh'` | Start of all names. With another one several scenes fit into one shader |
 | `cull` | `'none'` | `'back'` or `'front'` skips triangles seen from that side |
 | `accept` | | Name of a WGSL function that may refuse a hit, for leaves and fences |
-| `watertight` | `true` | `false` is 4 to 17 % faster for bounce rays, but now and then a ray slips through an edge |
+| `watertight` | `true` | `false` is 4 to 20 % faster for bounce rays, but now and then a ray slips through an edge |
 
 ```js
 scene.wgsl({ accept: 'opaque' }) + `
@@ -161,21 +189,21 @@ Both buffers need the usage `STORAGE`. The other options are those of `buildMesh
 One builder serves any number of meshes, one after the other, even within one pass. It holds about 113 bytes per
 triangle, and with the limits every device has it takes up to 1.4 million of them, with `requiredLimits` up to 12 million.
 
-| | Triangles | GeForce RTX 5090 | Integrated Radeon, 2 compute units |
-|---|--:|--:|--:|
-| Dragon with cloth | 134,995 | 0.6 ms | 9.2 ms |
-| Sponza | 262,267 | 0.78 ms | 16 ms |
-| Random triangles | 1,000,000 | 1.05 ms | 74 ms |
-| Wood | 2,397,200 | 1.91 ms | 160 ms |
+| | Triangles | GeForce RTX 5090 | Radeon RX 9070 XT | Integrated Radeon, 2 compute units |
+|---|--:|--:|--:|--:|
+| Dragon with cloth | 134,995 | 0.6 ms | 1.03 ms | 9.38 ms |
+| Sponza | 262,267 | 0.78 ms | 1.5 ms | 16 ms |
+| Random triangles | 1,000,000 | 1.05 ms | 2.79 ms | 74 ms |
+| Wood | 2,397,200 | 1.91 ms | 5.57 ms | 161 ms |
 
-Compared with the tree from the processor, bounce rays run between a fifth slower and a tenth faster, and shadow rays in a
+Compared with the tree from the processor, bounce rays run between a fifth slower and a seventh faster, and shadow rays in a
 heap of random triangles up to a third slower. So geometry that stands still is better off with `buildMesh`.
 
 ## In JavaScript
 
 | | |
 |---|---|
-| `buildMesh(geometry, options)` | Tree over triangles. Promise, or the result at once with `workers: 0` |
+| `buildMesh(geometry, options)` | Tree over triangles. Promise, or the result at once with `workers: 0`. [`optimize` and `split`](#geometry-that-stands-still) for faster rays |
 | `buildBVH(bounds, count, options)` | Tree over any boxes: spheres, curves, particles. `order` tells you which primitive went where |
 | `refitMesh(mesh, geometry)` | Same tree, new corners |
 | `raycast(mesh, origin, direction, tMin, tMax)` | One ray on the processor, for picking |
@@ -198,20 +226,22 @@ as a file and pass `createWorker: () => new Worker('/widebvh-worker.js')`, or bu
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/bench-dark.svg">
-  <img src="docs/images/bench-light.svg" alt="Bar chart: bounce rays per second in five scenes on two graphics cards. The numbers are in docs/benchmark.md">
+  <img src="docs/images/bench-light.svg" alt="Bar chart: bounce rays per second in five scenes on three graphics cards. The numbers are in docs/benchmark.md">
 </picture>
 
 Bounce rays are the hard case: they start anywhere and fly in all directions, as in every path tracer after the first
 hit. [docs/benchmark.md](docs/benchmark.md) has all numbers: camera, bounce and shadow rays, build times and memory for
-every format of the other libraries, and the trees built on the graphics card.
+every format of the other libraries, and the trees built on the graphics card. The GeForce was measured with widebvh 0.2.0
+and has left the computer since. On the Radeon RX 9070 XT the shader of 0.3.0 takes 5 to 9 % less time for bounce rays than
+that one.
 
 Where widebvh is **not** ahead: builds on a single thread. The binary tree of @pmndrs/bvh, made by tinybvh, takes about
 the same time there, for some meshes a tenth less. Its own eight-wide format takes twice as long.
 On the graphics card its LBVH builder makes binary trees sooner, for small meshes in half the time, and its H-PLOC builder
-takes about as long as the one here. Bounce rays are 1.4 to 1.8 times as fast in the trees from here as in the best that
-either of the two makes.
+takes between 0.6 and 1.4 times as long as the one here. Bounce rays are 1.4 to 2.1 times as fast in the trees from here as
+in the best that either of the two makes.
 
-Please take the numbers for what they are: two graphics cards in one computer, measured by the author of one of the
+Please take the numbers for what they are: three graphics cards in one computer, measured by the author of one of the
 candidates. You can [run the benchmark](docs/benchmark.md#run-it-yourself) in your browser. If it says something else on
 your hardware, open an issue.
 
@@ -226,10 +256,17 @@ your hardware, open an issue.
   The price of a triangle relative to a node was measured on graphics cards, not guessed.
 * **Written twice.** The builder is [C with SIMD](native/kernel.c), compiled to 11 KB of WebAssembly that travel inside a
   module, and [JavaScript](src/kernel.js) for pages that do not allow that. Both make the same tree, bit for bit.
+* **Loops that a compiler can count.** WebGPU promises that every loop ends. Where the browser cannot see that, it adds a
+  counter of its own to every round, and it sees it only in the plainest `for` loops. So the loops here are written that
+  way, and the eight boxes of a node are turned into their bits without a single `exp2` or branch.
 * **Shadow rays look for the big target.** Whether anything is in the way is a different question from what is nearest.
   Every node remembers its largest child, and `bvhAny` goes there first.
 * **Workers without shared memory.** Each takes a part of the primitives, builds its subtree and reports only the prices
   the folding needs. The result is the same tree a single thread would build.
+* **Second thoughts, if you want them.** Halving from the top decides once and never looks back. `optimize` takes out the
+  nodes that are too large for what they hold and puts each where the tree grows least, after
+  [Bittner, Hapala and Havran 2013](https://doi.org/10.1111/cgf.12000). `split` gives a slanted strut several small boxes
+  in place of one large empty one. Every piece stands for the whole triangle, so nothing about a hit changes.
 * **No surprises on the graphics card.** The builder there sorts the triangles along a Morton curve and lets neighbours
   grow together (PLOC, after [Meister and Bittner 2018](https://doi.org/10.1109/TVCG.2017.2669983)). Usually that
   happens over the whole list, whose length then has to be counted and compacted in every round. Here blocks of 256 shrink

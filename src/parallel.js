@@ -18,6 +18,7 @@ function serve(createKernel, createNative) {
     if (m.type === 'start') kernel = createNative(m.module, createKernel());
     else if (m.type === 'split') { const halves = kernel.halves(m.leaves); self.postMessage({ halves }, halves.map(h => h.buffer)); }
     else if (m.type === 'subtree') { const tree = kernel.tree(m.leaves, m.primitiveCost, m.scale); trees.set(m.id, tree); self.postMessage({ ...kernel.summary(tree), offers: [1, 2, 3, 4, 5, 6, 7].map(slots => kernel.offer(tree, slots)) }); }
+    else if (m.type === 'whole') { const r = kernel.build(m.bounds, m.count, m.primitiveCost, m.scale, undefined, true); self.postMessage(r, [r.nodes.buffer, r.order.buffer]); }
     else { const r = kernel.pack(trees.get(m.id), m.roots); trees.delete(m.id); self.postMessage(r, [r.nodes.buffer, r.order.buffer]); }
   };
 }
@@ -32,6 +33,12 @@ class Hand {
   constructor(worker) { this.worker = worker; this.open = []; worker.postMessage({ type: 'start', module: nativeModule() }); worker.onmessage = e => this.open.shift()(e.data); this.dead = new Promise((_, no) => { worker.onerror = e => { e.preventDefault?.(); no(new Error(e.message || 'Worker failed')); }; worker.onmessageerror = () => no(new Error('Worker message failed')); }); this.dead.catch(() => {}); }
   /** Questions to one worker are answered one after the other, in the order they were asked. */
   ask(message, transfer = []) { return Promise.race([this.dead, new Promise(done => { this.open.push(done); this.worker.postMessage(message, transfer); })]); }
+}
+
+/** A tree with `replant`, which needs all of it in one place: one worker does everything, and the page does not wait. */
+export async function buildBetter(bounds, count, { primitiveCost, scale, createWorker = defaultWorker }) {
+  const hand = new Hand(createWorker()), own = bounds.slice(0, count * 6);
+  try { return await hand.ask({ type: 'whole', bounds: own, count, primitiveCost, scale }, [own.buffer]); } finally { hand.worker.terminate(); }
 }
 
 export async function buildParallel(bounds, count, { primitiveCost, scale, workers, createWorker = defaultWorker }) {

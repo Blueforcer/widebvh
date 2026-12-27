@@ -12,6 +12,9 @@ import { nearestWGSL } from './nearest.js';
  * `bvhClosest` visits children roughly front to back. For `bvhAny` it does not matter which hit comes first, so it goes
  * for the largest child, where there most likely is one. The builder left its slot in the upper 3 bits beside the
  * number of the first child, see docs/format.md. Among instances near ones first stays the better guess.
+ *
+ * All loops count, although none needs a count: around a loop whose end the browser cannot see it puts a guard of its own,
+ * and that costs more than counting. The numbers are out of reach, a node has 24 bits for its triangles.
  */
 export function traversalWGSL({ group = 0, binding = 0, prefix = 'bvh', instances = false, stack = 24, cull = 'none', accept = '', watertight = true } = {}) {
   if (!/^[a-z][A-Za-z0-9]*$/.test(prefix)) throw new RangeError('prefix must be a lower case identifier');
@@ -69,7 +72,7 @@ export function traversalWGSL({ group = 0, binding = 0, prefix = 'bvh', instance
   var base = 0u;
   var instance = 0u;
   var place = 0u;` : ''}${any ? '\n  let tMax = ray.tMax;' : '\n  var tMax = ray.tMax;'}
-  loop {
+  for (var visits = 0u; visits < 0xffffffffu; visits++) {
     if (nodes.y > 0x00ffffffu) {
       let bit = firstLeadingBit(nodes.y);
       let inner = nodes.y & 255u;
@@ -104,7 +107,8 @@ export function traversalWGSL({ group = 0, binding = 0, prefix = 'bvh', instance
       leaves = vec2u(n1.y, hits & 0x00ffffffu);${instances ? `
       }` : ''}
     }
-    while (leaves.y != 0u) {
+    for (var tests = 0u; tests < 24u; tests++) {
+      if (leaves.y == 0u) { break; }
       let bit = firstTrailingBit(leaves.y);
       leaves.y &= leaves.y - 1u;
       let at = leaves.x + bit;
@@ -136,10 +140,10 @@ export function traversalWGSL({ group = 0, binding = 0, prefix = 'bvh', instance
     let z1 = vec4f(unpack4xU8(select(n4.${high}, n3.${low}, back.z)));
     let enter = max(max(x0 * scale.x + shift.x, y0 * scale.y + shift.y), max(z0 * scale.z + shift.z, vec4f(tMin)));
     let leave = ${watertight ? '1.0000005 * ' : ''}min(min(x1 * scale.x + shift.x, y1 * scale.y + shift.y), min(z1 * scale.z + shift.z, vec4f(tMax)));
-    let info = unpack4xU8(n1.${info});
-    // Inner nodes carry 24 + slot, the octant turns that into the order of the visit
-    let turn = select(vec4u(0u), vec4u(octant), ((info & (info << vec4u(1u))) & vec4u(16u)) != vec4u(0u));
-    let found = select(vec4u(0u), ((info >> vec4u(5u)) & vec4u(7u)) << ((info ^ turn) & vec4u(31u)), enter <= leave);
+    let info = n1.${info};
+    // Inner nodes carry 24 + slot, the octant turns that into the order of the visit. For all four in one word
+    let turned = info ^ (((info & (info << 1u) & 0x10101010u) >> 4u) * octant);
+    let found = select(vec4u(0u), ((vec4u(info) >> vec4u(5u, 13u, 21u, 29u)) & vec4u(7u)) << ((vec4u(turned) >> vec4u(0u, 8u, 16u, 24u)) & vec4u(31u)), enter <= leave);
     hits |= found.x | found.y | found.z | found.w;
   }`;
 
@@ -164,10 +168,14 @@ fn bvhTriangle(ray: BvhLocal, index: u32) -> vec3f {${test}
   return select(vec3f(-1e30, 0.0, 0.0), vec3f(t, u, v), within && ${facing});
 }
 
+/// Steps of the grid of a node, 2 to the power of three signed bytes. Put together from bits: exp2 may round, and takes longer.
+fn bvhSteps(exponents: u32) -> vec3f {
+  return bitcast<vec3f>(((vec3u(exponents, exponents >> 8u, exponents >> 16u) + vec3u(127u)) & vec3u(255u)) << vec3u(23u));
+}
+
 /// Eight boxes at once. Result: slots of inner nodes in the upper 8 bits in the order of the visit, primitives below.
 fn bvhNode(n0: vec4u, n1: vec4u, n2: vec4u, n3: vec4u, n4: vec4u, origin: vec3f, inverse: vec3f, octant: u32, tMin: f32, tMax: f32) -> u32 {
-  let exponent = vec3f(bitcast<vec3i>(vec3u(n0.w << 24u, n0.w << 16u, n0.w << 8u)) >> vec3u(24u));
-  let scale = exp2(exponent) * inverse;
+  let scale = bvhSteps(n0.w) * inverse;
   let shift = (bitcast<vec3f>(n0.xyz) - origin) * inverse;
   let back = inverse < vec3f(0.0);
   var hits = 0u;

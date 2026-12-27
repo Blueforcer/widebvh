@@ -1,6 +1,7 @@
 import { createKernel } from './kernel.js';
 import { createNative, nativeModule } from './native.js';
-import { buildParallel } from './parallel.js';
+import { buildBetter, buildParallel } from './parallel.js';
+import { cutTriangles } from './pieces.js';
 
 /** 32-bit words per node: 3 origin, 1 exponents and inner mask, 1 first child, 1 first primitive, 2 slot infos, 12 child boxes. */
 export const NODE_WORDS = 20;
@@ -48,11 +49,11 @@ const defaultWorkers = count => typeof Worker === 'undefined' ? 0 : Math.max(1, 
  * Build a tree over boxes. Synchronous with `workers: 0`, otherwise a promise.
  * @see index.d.ts for the options
  */
-export function buildBVH(bounds, count = bounds.length / 6, { primitiveCost = TRIANGLE_COST, workers, createWorker } = {}) {
-  const scale = check(bounds, count), finish = r => { r.depth = depthOf(r.nodes, r.nodeCount); return r; }, alone = () => finish(builder().build(bounds, count, primitiveCost, scale));
+export function buildBVH(bounds, count = bounds.length / 6, { primitiveCost = TRIANGLE_COST, workers, createWorker, optimize = false } = {}) {
+  const scale = check(bounds, count), finish = r => { r.depth = depthOf(r.nodes, r.nodeCount); return r; }, alone = () => finish(builder().build(bounds, count, primitiveCost, scale, undefined, optimize));
   if (workers === 0) return alone();
-  const n = workers ?? (createWorker ? 4 : defaultWorkers(count)); if (count < 2 || workers === undefined && (count < PARALLEL_FROM || !n)) return Promise.resolve().then(alone);
-  return buildParallel(bounds, count, { primitiveCost, scale, workers: n, createWorker }).then(finish);
+  const n = workers ?? (createWorker ? 4 : defaultWorkers(count)); if (count < 2 || workers === undefined && (count < (optimize ? SHARE : PARALLEL_FROM) || !n)) return Promise.resolve().then(alone);
+  return (optimize ? buildBetter : buildParallel)(bounds, count, { primitiveCost, scale, workers: n, createWorker }).then(finish);
 }
 
 /**
@@ -108,8 +109,9 @@ function fill(triangles, order, { positions, indices, stride = 3, offset = 0 }) 
 const around = (bounds, count) => { const b = count ? [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] : [0, 0, 0, 0, 0, 0]; for (let i = 0; i < count * 6; i += 6) for (let k = 0; k < 3; k++) { if (bounds[i + k] < b[k]) b[k] = bounds[i + k]; if (bounds[i + 3 + k] > b[3 + k]) b[3 + k] = bounds[i + 3 + k]; } return b; };
 
 /** Build a tree over a triangle mesh. Synchronous with `workers: 0`, otherwise a promise. */
-export function buildMesh(geometry, options = {}) {
-  const { bounds, ids, count } = meshBounds(geometry), finish = tree => {
+export function buildMesh(geometry, { split = 0, ...options } = {}) {
+  if (!(split >= 0 && split <= 15)) throw new RangeError('split must be between 0 and 15');
+  const whole = meshBounds(geometry), { bounds, ids, count } = split ? cutTriangles(geometry, whole, split) : whole, finish = tree => {
     const { order } = tree; for (let i = 0; i < count; i++) order[i] = ids[order[i]];
     const triangles = new Uint32Array(Math.max(1, count) * TRIANGLE_WORDS); fill(triangles, order, geometry);
     return { nodes: tree.nodes, nodeCount: tree.nodeCount, depth: tree.depth, triangles, triangleCount: count, order, bounds: around(bounds, count) };

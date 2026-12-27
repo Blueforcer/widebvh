@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+- Rays take 5 to 11 % less time in all scenes measured on a Radeon RX 9070 XT, `bvhNearest` 5 to 7 %. On an integrated
+  Radeon it is 1 to 7 %. The loops of the traversal have an end the browser can see, so it adds no counters of its own, and
+  a node is decoded without `exp2` and with fewer steps. Hits are the same to the last bit, and so is the format of the
+  trees.
+- `buildMesh` takes `split`: long thin triangles that lie askew go into the tree in up to 16 pieces. Among steel girders
+  rays take 40 to 50 % less time with it. Off by default.
+- `buildMesh` and `buildBVH` take `optimize`: badly placed nodes move to where they cost least. In Sponza rays take 14 to
+  21 % less time with it, the build is three to four times the work. Off by default.
+- The benchmark has the Radeon RX 9070 XT as a third graphics card, a scene of girders, and `trees=1` to compare the
+  options.
+- The benchmark keeps the card busy while it measures. Between short passes some cards drop to half their speed, and the
+  numbers jumped between the two.
+
 ## 0.2.0
 
 - Trees built on the graphics card, for geometry that changes there every frame: `BvhBuilder`. A scene takes

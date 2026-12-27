@@ -72,7 +72,7 @@ fn bvhFourNear(x0: u32, x1: u32, y0: u32, y1: u32, z0: u32, z1: u32, scale: vec3
 }
 /// Which children of a node are within the limit, as from bvhNode, and in the second word 7 ^ slot of the nearest inner one.
 fn bvhNodeNear(n0: vec4u, n1: vec4u, n2: vec4u, n3: vec4u, n4: vec4u, point: vec3f, limit: f32) -> vec2u {
-  let scale = exp2(vec3f(bitcast<vec3i>(vec3u(n0.w << 24u, n0.w << 16u, n0.w << 8u)) >> vec3u(24u)));
+  let scale = bvhSteps(n0.w);
   let shift = bitcast<vec3f>(n0.xyz) - point;
   let a = bvhFourNear(n2.x, n3.z, n2.z, n4.x, n3.x, n4.z, scale, shift);
   let b = bvhFourNear(n2.y, n3.w, n2.w, n4.y, n3.y, n4.w, scale, shift);
@@ -83,11 +83,11 @@ fn bvhNodeNear(n0: vec4u, n1: vec4u, n2: vec4u, n3: vec4u, n4: vec4u, point: vec
   let least = vec4f(min(min(four.x, four.y), min(four.z, four.w)));
   let first = select(vec4u(0u), slots, innerA == least) | select(vec4u(0u), slots << vec4u(4u), innerB == least);
   let turn = 7u ^ (firstTrailingBit(first.x | first.y | first.z | first.w) & 7u);
-  let infoA = unpack4xU8(n1.z);
-  let infoB = unpack4xU8(n1.w);
-  let turnA = select(vec4u(0u), vec4u(turn), (infoA & (infoA << vec4u(1u)) & vec4u(16u)) != vec4u(0u));
-  let turnB = select(vec4u(0u), vec4u(turn), (infoB & (infoB << vec4u(1u)) & vec4u(16u)) != vec4u(0u));
-  let found = select(vec4u(0u), (infoA >> vec4u(5u)) << ((infoA ^ turnA) & vec4u(31u)), a < vec4f(limit)) | select(vec4u(0u), (infoB >> vec4u(5u)) << ((infoB ^ turnB) & vec4u(31u)), b < vec4f(limit));
+  let info = n1.zw;
+  let turned = info ^ (((info & (info << vec2u(1u)) & vec2u(0x10101010u)) >> vec2u(4u)) * turn);
+  let count = vec4u(5u, 13u, 21u, 29u);
+  let place = vec4u(0u, 8u, 16u, 24u);
+  let found = select(vec4u(0u), ((vec4u(info.x) >> count) & vec4u(7u)) << ((vec4u(turned.x) >> place) & vec4u(31u)), a < vec4f(limit)) | select(vec4u(0u), ((vec4u(info.y) >> count) & vec4u(7u)) << ((vec4u(turned.y) >> place) & vec4u(31u)), b < vec4f(limit));
   return vec2u(found.x | found.y | found.z | found.w, turn);
 }
 
@@ -107,7 +107,7 @@ fn bvhNearest(point: vec3f, reach: f32${mask}) -> BvhHit {
   var base = 0u;
   var instance = 0u;
   var place = 0u;` : ''}
-  loop {
+  for (var visits = 0u; visits < 0xffffffffu; visits++) {
     if (nodes.y > 0x00ffffffu) {
       let bit = firstLeadingBit(nodes.y);
       let inner = nodes.y & 255u;
@@ -145,7 +145,8 @@ fn bvhNearest(point: vec3f, reach: f32${mask}) -> BvhHit {
       leaves = vec2u(n1.y, near.x & 0x00ffffffu);${instances ? `
       }` : ''}
     }
-    while (leaves.y != 0u) {
+    for (var tests = 0u; tests < 24u; tests++) {
+      if (leaves.y == 0u) { break; }
       let at = leaves.x + firstTrailingBit(leaves.y);
       leaves.y &= leaves.y - 1u;
       let a = bitcast<vec3f>(bvhTriangles[at * 3u].xyz) - local;

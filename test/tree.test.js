@@ -7,7 +7,8 @@ import { createNodeWorker } from '../src/node.js';
 import { createKernel } from '../src/kernel.js';
 import { createNative, nativeModule } from '../src/native.js';
 import { examine } from './examine.js';
-import { plane, random, soup, sphere } from './shapes.js';
+import { needles, plane, random, rooms, soup, sphere, spindle } from './shapes.js';
+import { cutTriangles } from '../src/pieces.js';
 
 const corner = ({ positions, indices }, t, k) => { const v = (indices ? indices[t * 3 + k] : t * 3 + k) * 3; return [positions[v], positions[v + 1], positions[v + 2]]; };
 /** Every triangle, with a test independent of the one in raycast (Moeller and Trumbore). */
@@ -57,7 +58,7 @@ test('WebAssembly and JavaScript make the same tree, bit for bit', () => {
   const js = createKernel(), native = createNative(nativeModule(), js), r = random(11), line = new Float32Array(6 * 700).map((_, i) => i % 6 % 3 ? 0 : i / 6 | 0), zeros = new Float32Array(6 * 300).map((_, i) => i & 1 ? -0 : 0); assert.notEqual(native, js);
   const uneven = soup(4000, 1, 0.01, 5); uneven.positions = uneven.positions.map((v, i) => v * 1.02 ** (i / 9 | 0) % 1e30); const tiny = soup(500, 1e-20);
   const sets = [...Array.from({ length: 40 }, (_, i) => soup(i + 1, 1, 0.3, i)), soup(3000), soup(20000, 100, 3), sphere(90), plane(60), uneven, tiny].map(g => meshBounds(g).bounds); sets.push(line, zeros, Float32Array.from({ length: 6 * 900 }, (_, i) => (i % 6 < 3 ? 0 : 4) + Math.floor(r() * 4)));
-  for (const bounds of sets) for (const [cost, most] of [[0.5, 3], [1, 1]]) { const count = bounds.length / 6, all = [0, 1, 2].map(k => { let low = Infinity, high = -Infinity; for (let i = k; i < bounds.length; i += 6) { low = Math.min(low, bounds[i]); high = Math.max(high, bounds[i + 3]); } return high - low; }), scale = 1 / (all[0] * all[1] + all[1] * all[2] + all[2] * all[0] || 1), a = js.build(bounds, count, cost, scale, most), b = native.build(bounds, count, cost, scale, most); assert.equal(b.nodeCount, a.nodeCount); assert.deepEqual(b.nodes, a.nodes); assert.deepEqual(b.order, a.order); }
+  for (const bounds of sets) for (const [cost, most] of [[0.5, 3], [1, 1]]) { const count = bounds.length / 6, all = [0, 1, 2].map(k => { let low = Infinity, high = -Infinity; for (let i = k; i < bounds.length; i += 6) { low = Math.min(low, bounds[i]); high = Math.max(high, bounds[i + 3]); } return high - low; }), scale = 1 / (all[0] * all[1] + all[1] * all[2] + all[2] * all[0] || 1), better = most === 3; for (const more of better ? [false, true] : [false]) { const a = js.build(bounds, count, cost, scale, most, more), b = native.build(bounds, count, cost, scale, most, more); assert.equal(b.nodeCount, a.nodeCount); assert.deepEqual(b.nodes, a.nodes); assert.deepEqual(b.order, a.order); } }
 });
 
 test('without WebAssembly the library still builds', () => {
@@ -103,6 +104,39 @@ test('refit follows the moved surface', () => {
 test('no ray slips through a closed surface', () => {
   const g = sphere(60), m = buildMesh(g, { workers: 0 }), r = random(3), c = i => Array.from(g.positions.subarray(g.indices[i] * 3, g.indices[i] * 3 + 3));
   for (let i = 0; i < 40000; i++) { const t = (r() * g.indices.length / 3 | 0) * 3, a = c(t), b = c(t + 1), f = i & 1 ? r() : 0, o = [0, 1, 2].map(() => Math.fround((r() - .5) * .3)), d = a.map((v, k) => v + (b[k] - v) * f - o[k]); assert.ok(raycast(m, o, d), `ray ${i}`); }
+});
+
+test('split: pieces cover their triangles, rays and distances stay', () => {
+  const far = needles(1500, 4); far.positions = far.positions.map(v => v + 3000); const tiny = needles(900, 5), huge = needles(900, 6); tiny.positions = tiny.positions.map(v => v * 1e-9); huge.positions = huge.positions.map(v => v * 1e15);
+  const wide = needles(600, 7), g8 = new Float32Array(600 * 24).fill(NaN); for (let i = 0; i < 1800; i++) g8.set(wide.positions.subarray(i * 3, i * 3 + 3), i * 8 + 4);
+  for (const [name, g, center, reach] of [['needles', needles(1500), [.5, .5, .5], .6], ['needles, stride', { positions: g8, stride: 8, offset: 4 }, [.5, .5, .5], .6], ['far', far, [3000.5, 3000.5, 3000.5], .6], ['tiny', tiny, [5e-10, 5e-10, 5e-10], 6e-10], ['huge', huge, [5e14, 5e14, 5e14], 6e14], ['spindle', spindle(16), [0, 0, 0], 10], ['soup', soup(2000), [.5, .5, .5], .6]]) for (const more of [.1, .5, 3]) {
+    const whole = meshBounds(g), cut = cutTriangles(g, whole, more), added = cut.count / whole.count - 1; assert.ok(added <= more * 1.1 + .01, `${name}: ${added} instead of ${more}`); if (name.startsWith('needles')) assert.ok(added > more * .9, `${name}: only ${added}`);
+    const of = new Map(); for (let i = 0; i < cut.count; i++) of.set(cut.ids[i], [...of.get(cut.ids[i]) ?? [], cut.bounds.subarray(i * 6, i * 6 + 6)]); assert.equal(of.size, whole.count); const r = random(12), at = (v, k) => g.positions[(g.offset ?? 0) + (g.stride ?? 3) * v + k];
+    whole.ids.forEach((t, i) => {
+      const boxes = of.get(t), v = [0, 1, 2].map(c => g.indices ? g.indices[t * 3 + c] : t * 3 + c); for (let k = 0; k < 3; k++) { assert.equal(Math.min(...boxes.map(b => b[k])), whole.bounds[i * 6 + k]); assert.equal(Math.max(...boxes.map(b => b[3 + k])), whole.bounds[i * 6 + 3 + k]); }
+      for (let n = 0; n < 12; n++) { let a = r(), b = r(); if (a + b > 1) { a = 1 - a; b = 1 - b; } if (n < 6) a = n & 1 ? 0 : 1 - b; const p = [0, 1, 2].map(k => at(v[0], k) * (1 - a - b) + at(v[1], k) * a + at(v[2], k) * b); assert.ok(boxes.some(x => p.every((q, k) => q >= x[k] && q <= x[3 + k])), `${name}: a point of triangle ${t} in none of its ${boxes.length} pieces`); }
+    });
+    const mesh = buildMesh(g, { workers: 0, split: more }), plain = buildMesh(g, { workers: 0 }); examine({ ...mesh, order: buildBVH(cut.bounds, cut.count, { workers: 0 }).order }, cut.bounds, cut.count); assert.equal(mesh.triangleCount, cut.count); assert.deepEqual(mesh.bounds, plain.bounds);
+    for (let i = 0; i < 300; i++) { const o = center.map(c => c + (r() - .5) * reach * 2), d = [r() - .5, r() - .5, r() - .5], a = raycast(plain, o, d), b = raycast(mesh, o, d), p = nearestPoint(plain, o), q = nearestPoint(mesh, o); assert.equal(b?.t, a?.t); assert.equal(q.distance, p.distance); }
+  }
+  assert.equal(buildMesh(plane(9), { workers: 0, split: 1 }).triangleCount, 162, 'nothing to cut in a floor'); for (const split of [-1, NaN, 16, 'much']) assert.throws(() => buildMesh(soup(3), { workers: 0, split }), RangeError);
+});
+
+test('split: no ray slips through a closed surface, not even at the seams', () => {
+  const g = spindle(24), m = buildMesh(g, { workers: 0, split: 6 }), r = random(3), c = i => Array.from(g.positions.subarray(g.indices[i] * 3, g.indices[i] * 3 + 3)); assert.ok(m.triangleCount > 3 * g.indices.length / 3);
+  // Towards corners, edges, and the planes where the pieces meet
+  for (let i = 0; i < 40000; i++) { const t = (r() * g.indices.length / 3 | 0) * 3, [a, b, e] = [c(t), c(t + 1), c(t + 2)], lo = [0, 1, 2].map(k => Math.min(a[k], b[k], e[k])), hi = [0, 1, 2].map(k => Math.max(a[k], b[k], e[k])), o = [0, 1, 2].map(() => Math.fround((r() - .5) * .3)); let f = i & 1 ? r() : 0; if (i % 3 === 0) { const n = 2 + (r() * 15 | 0), h = lo[0] + (hi[0] - lo[0]) * (1 + (r() * (n - 1) | 0)) / n, x = (h - a[0]) / (b[0] - a[0]); if (x > 0 && x < 1) f = x; } assert.ok(raycast(m, o, a.map((v, k) => v + (b[k] - v) * f - o[k])), `ray ${i}`); }
+});
+
+test('split: refit keeps the answers', () => { const g = needles(1200), mesh = buildMesh(g, { workers: 0, split: 1 }), moved = { positions: needles(1200, 9).positions }; refitMesh(mesh, moved); assert.ok(compareRays(mesh, moved, 1200, [.5, .5, .5], .6, 300) > 20); });
+
+test('optimize: a valid tree with the same answers, in a worker too', async () => {
+  for (const [name, g, center, reach] of [['soup', soup(20000), [.5, .5, .5], .6], ['needles', needles(1500), [.5, .5, .5], .6], ['sphere', sphere(40), [0, 0, 0], 1.5], ['flat', plane(40), [20, 0, 20], 20], ['equal', { positions: new Float32Array(9 * 500).map((_, i) => [0, 0, 0, 1, 0, 0, 0, 1, 0][i % 9]) }, [0, 0, 0], 2], ...[1, 2, 3, 4, 5, 9, 40].map(n => [`${n} triangles`, soup(n), [.5, .5, .5], .6])]) {
+    const { bounds, count } = meshBounds(g), before = bounds.slice(), tree = buildBVH(bounds, count, { workers: 0, optimize: true }), other = await buildBVH(bounds, count, { workers: 2, optimize: true, createWorker: createNodeWorker }); examine(tree, bounds, count); assert.deepEqual(other.nodes, tree.nodes, name); assert.deepEqual(other.order, tree.order); assert.equal(other.depth, tree.depth); assert.deepEqual(bounds, before, 'input changed');
+    compareRays(buildMesh(g, { workers: 0, optimize: true }), g, (g.indices ?? g.positions).length / (g.indices ? 3 : 9), center, reach, count > 5000 ? 60 : 200);
+  }
+  // What it is for: the tree has a lower price
+  const kernel = createKernel(), { bounds, count } = meshBounds(rooms(60, 4000)), [plain, moved] = [false, true].map(better => kernel.summary(kernel.tree(kernel.load(bounds, count), 0.5, 1, 3, better)).cost[0]); assert.ok(moved < plain * 0.95, `${moved} instead of ${plain}`);
 });
 
 test('triangles without area are left out, numbers stay', () => { const positions = new Float32Array(27); positions.set([0, 0, 0, 1, 0, 0, 0, 1, 0], 9); const m = buildMesh({ positions }, { workers: 0 }); assert.equal(m.triangleCount, 1); assert.equal(raycast(m, [0.2, 0.2, 1], [0, 0, -1]).triangle, 1); });

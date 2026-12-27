@@ -1,0 +1,615 @@
+{
+ "adapter": {
+  "vendor": "amd",
+  "architecture": "rdna-4",
+  "description": ""
+ },
+ "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+ "tables": [
+  {
+   "scene": "Sponza",
+   "triangles": 262267,
+   "hit": [
+    0.962,
+    0.929,
+    0.833
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      0.912,
+      2.248,
+      0.434
+     ],
+     "rate": [
+      1150,
+      466,
+      2415
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 60,
+     "oneThreadMs": 84,
+     "nodeMB": 2.2,
+     "MB": 14.8
+    },
+    {
+     "name": "widebvh, optimize",
+     "ms": [
+      0.719,
+      1.905,
+      0.374
+     ],
+     "rate": [
+      1459,
+      550,
+      2802
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 296,
+     "oneThreadMs": 336,
+     "nodeMB": 2.2,
+     "MB": 14.8
+    },
+    {
+     "name": "widebvh, split: 0.3",
+     "ms": [
+      0.906,
+      2.059,
+      0.467
+     ],
+     "rate": [
+      1158,
+      509,
+      2244
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 129,
+     "oneThreadMs": 137,
+     "nodeMB": 3,
+     "MB": 19.4
+    },
+    {
+     "name": "widebvh, split: 1",
+     "ms": [
+      0.895,
+      2.066,
+      0.422
+     ],
+     "rate": [
+      1171,
+      507,
+      2483
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 144,
+     "oneThreadMs": 211,
+     "nodeMB": 5.2,
+     "MB": 30.4
+    },
+    {
+     "name": "widebvh, optimize and split: 0.3",
+     "ms": [
+      0.715,
+      1.889,
+      0.372
+     ],
+     "rate": [
+      1467,
+      555,
+      2817
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 443,
+     "oneThreadMs": 436,
+     "nodeMB": 3,
+     "MB": 19.4
+    }
+   ]
+  },
+  {
+   "scene": "Girders",
+   "triangles": 70262,
+   "hit": [
+    0.699,
+    0.376,
+    0.311
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      1.213,
+      3.009,
+      0.766
+     ],
+     "rate": [
+      865,
+      348,
+      1368
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 27,
+     "oneThreadMs": 21,
+     "nodeMB": 0.6,
+     "MB": 3.9
+    },
+    {
+     "name": "widebvh, optimize",
+     "ms": [
+      1.147,
+      2.896,
+      0.674
+     ],
+     "rate": [
+      914,
+      362,
+      1557
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 82,
+     "oneThreadMs": 73,
+     "nodeMB": 0.5,
+     "MB": 3.9
+    },
+    {
+     "name": "widebvh, split: 0.3",
+     "ms": [
+      0.738,
+      1.751,
+      0.385
+     ],
+     "rate": [
+      1421,
+      599,
+      2725
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 48,
+     "oneThreadMs": 55,
+     "nodeMB": 0.7,
+     "MB": 5.1
+    },
+    {
+     "name": "widebvh, split: 1",
+     "ms": [
+      0.633,
+      1.326,
+      0.357
+     ],
+     "rate": [
+      1658,
+      791,
+      2941
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 46,
+     "oneThreadMs": 65,
+     "nodeMB": 1.2,
+     "MB": 7.9
+    },
+    {
+     "name": "widebvh, optimize and split: 0.3",
+     "ms": [
+      0.7,
+      1.6,
+      0.358
+     ],
+     "rate": [
+      1498,
+      655,
+      2930
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 126,
+     "oneThreadMs": 103,
+     "nodeMB": 0.7,
+     "MB": 5.1
+    }
+   ]
+  },
+  {
+   "scene": "Wood",
+   "triangles": 2397200,
+   "hit": [
+    0.799,
+    0.579,
+    0.493
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      1.431,
+      2.759,
+      0.718
+     ],
+     "rate": [
+      733,
+      380,
+      1461
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 499,
+     "oneThreadMs": 910,
+     "nodeMB": 26.8,
+     "MB": 141.9
+    },
+    {
+     "name": "widebvh, optimize",
+     "ms": [
+      1.422,
+      2.767,
+      0.714
+     ],
+     "rate": [
+      737,
+      379,
+      1468
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 3226,
+     "oneThreadMs": 3147,
+     "nodeMB": 26.8,
+     "MB": 141.9
+    },
+    {
+     "name": "widebvh, split: 0.3",
+     "ms": [
+      1.357,
+      2.572,
+      0.701
+     ],
+     "rate": [
+      773,
+      408,
+      1495
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 899,
+     "oneThreadMs": 1672,
+     "nodeMB": 35.7,
+     "MB": 185.6
+    },
+    {
+     "name": "widebvh, split: 1",
+     "ms": [
+      1.41,
+      2.57,
+      0.71
+     ],
+     "rate": [
+      744,
+      408,
+      1477
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 1505,
+     "oneThreadMs": 2643,
+     "nodeMB": 56.2,
+     "MB": 285.7
+    },
+    {
+     "name": "widebvh, optimize and split: 0.3",
+     "ms": [
+      1.372,
+      2.574,
+      0.706
+     ],
+     "rate": [
+      764,
+      407,
+      1485
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 4659,
+     "oneThreadMs": 4620,
+     "nodeMB": 35.7,
+     "MB": 185.6
+    }
+   ]
+  },
+  {
+   "scene": "Dragon with cloth",
+   "triangles": 134995,
+   "hit": [
+    0.539,
+    0.102,
+    0.015
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      0.215,
+      0.516,
+      0.166
+     ],
+     "rate": [
+      4875,
+      2032,
+      6311
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 38,
+     "oneThreadMs": 42,
+     "nodeMB": 1.2,
+     "MB": 7.7
+    },
+    {
+     "name": "widebvh, optimize",
+     "ms": [
+      0.216,
+      0.529,
+      0.162
+     ],
+     "rate": [
+      4855,
+      1984,
+      6456
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 158,
+     "oneThreadMs": 146,
+     "nodeMB": 1.2,
+     "MB": 7.7
+    },
+    {
+     "name": "widebvh, split: 0.3",
+     "ms": [
+      0.213,
+      0.514,
+      0.172
+     ],
+     "rate": [
+      4930,
+      2042,
+      6097
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 63,
+     "oneThreadMs": 71,
+     "nodeMB": 1.7,
+     "MB": 10
+    },
+    {
+     "name": "widebvh, split: 1",
+     "ms": [
+      0.211,
+      0.509,
+      0.174
+     ],
+     "rate": [
+      4975,
+      2059,
+      6012
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 79,
+     "oneThreadMs": 111,
+     "nodeMB": 2.8,
+     "MB": 15.7
+    },
+    {
+     "name": "widebvh, optimize and split: 0.3",
+     "ms": [
+      0.214,
+      0.515,
+      0.17
+     ],
+     "rate": [
+      4892,
+      2035,
+      6173
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 210,
+     "oneThreadMs": 202,
+     "nodeMB": 1.7,
+     "MB": 10
+    }
+   ]
+  },
+  {
+   "scene": "Random triangles",
+   "triangles": 1000000,
+   "hit": [
+    1,
+    1,
+    1
+   ],
+   "rows": [
+    {
+     "name": "widebvh",
+     "ms": [
+      1.82,
+      4.639,
+      0.26
+     ],
+     "rate": [
+      576,
+      226,
+      4036
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 206,
+     "oneThreadMs": 376,
+     "nodeMB": 12.3,
+     "MB": 60.3
+    },
+    {
+     "name": "widebvh, optimize",
+     "ms": [
+      1.835,
+      4.368,
+      0.408
+     ],
+     "rate": [
+      571,
+      240,
+      2571
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 1286,
+     "oneThreadMs": 1294,
+     "nodeMB": 12.3,
+     "MB": 60.3
+    },
+    {
+     "name": "widebvh, split: 0.3",
+     "ms": [
+      1.394,
+      3.491,
+      0.299
+     ],
+     "rate": [
+      752,
+      300,
+      3502
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 365,
+     "oneThreadMs": 624,
+     "nodeMB": 15.8,
+     "MB": 78
+    },
+    {
+     "name": "widebvh, split: 1",
+     "ms": [
+      1.537,
+      3.402,
+      0.261
+     ],
+     "rate": [
+      682,
+      308,
+      4010
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 543,
+     "oneThreadMs": 980,
+     "nodeMB": 24.9,
+     "MB": 120.9
+    },
+    {
+     "name": "widebvh, optimize and split: 0.3",
+     "ms": [
+      1.461,
+      3.389,
+      0.209
+     ],
+     "rate": [
+      718,
+      309,
+      5009
+     ],
+     "differs": [
+      0,
+      0,
+      0
+     ],
+     "buildMs": 1834,
+     "oneThreadMs": 1914,
+     "nodeMB": 15.8,
+     "MB": 78
+    }
+   ]
+  }
+ ]
+}

@@ -30,7 +30,9 @@ export function createNative(module, kernel) {
   }
   /** One memory is kept for the next build, unless it is large. */
   const give = ({ memory, run }) => { if (memory.buffer.byteLength <= KEEP) spare = { memory, run }; };
-  const grow = (m, primitiveCost, scale, maxLeaf = 3) => { m.run.grow(TREE, m.stack); m.run.collapse(TREE, primitiveCost, scale, maxLeaf); };
+  /** The tree inside the memory as the version in JavaScript knows it. */
+  const view = m => kernel.treeOf(new Float32Array(m.buffer, LEAVES, m.count * 8), new Float32Array(m.buffer, m.boxes, m.count * 8), new Int32Array(m.buffer, m.nodes, m.count * 13), new Int32Array(m.buffer, TREE, 2)[1]);
+  const grow = (m, primitiveCost, scale, maxLeaf = 3, better = false) => { m.run.grow(TREE, m.stack); if (better) kernel.replant(view(m)); m.run.collapse(TREE, primitiveCost, scale, maxLeaf); };
   function write(m, roots, total) {
     new Int32Array(m.buffer, ROOTS, roots.length).set(roots); const nodeCount = m.run.pack(TREE, ROOTS, roots.length, m.order, m.stack, m.out); if (!nodeCount) throw new RangeError('Not enough memory for the tree');
     const { buffer } = m.memory, nodes = new Uint32Array(buffer, m.out, nodeCount * 20).slice(), order = new Uint32Array(buffer, m.order, total).slice(); give(m); return { nodes, nodeCount, order };
@@ -40,15 +42,14 @@ export function createNative(module, kernel) {
     const count = leaves.length / 8, m = take(count, true); if (!m) return kernel.halves(leaves);
     const inside = new Float32Array(m.buffer, LEAVES, count * 8); inside.set(leaves); const mid = m.run.split(LEAVES, 0, count) * 8, result = [inside.slice(0, mid), inside.slice(mid)]; give(m); return result;
   }
-  function tree(leaves, primitiveCost, scale, maxLeaf) {
-    const count = leaves.length / 8, m = take(count); if (!m) return kernel.tree(leaves, primitiveCost, scale, maxLeaf);
-    const inside = new Float32Array(m.buffer, LEAVES, count * 8); inside.set(leaves); grow(m, primitiveCost, scale, maxLeaf);
-    return { ...kernel.treeOf(inside, new Float32Array(m.buffer, m.boxes, count * 8), new Int32Array(m.buffer, m.nodes, count * 13), new Int32Array(m.buffer, TREE, 2)[1]), m };
+  function tree(leaves, primitiveCost, scale, maxLeaf, better) {
+    const m = take(leaves.length / 8); if (!m) return kernel.tree(leaves, primitiveCost, scale, maxLeaf, better);
+    new Float32Array(m.buffer, LEAVES, leaves.length).set(leaves); grow(m, primitiveCost, scale, maxLeaf, better); return { ...view(m), m };
   }
   const pack = (tree, roots) => tree.m ? write(tree.m, roots, roots.reduce((sum, x) => sum + tree.nodes[x * 13 + 3], 0)) : kernel.pack(tree, roots);
-  function build(bounds, count, primitiveCost, scale, maxLeaf) {
-    const m = count > 1 && take(count); if (!m) return kernel.build(bounds, count, primitiveCost, scale, maxLeaf);
-    new Float32Array(m.buffer, m.out, count * 6).set(bounds.subarray(0, count * 6)); m.run.load(m.out, LEAVES, count); grow(m, primitiveCost, scale, maxLeaf); return write(m, [0], count);
+  function build(bounds, count, primitiveCost, scale, maxLeaf, better) {
+    const m = count > 1 && take(count); if (!m) return kernel.build(bounds, count, primitiveCost, scale, maxLeaf, better);
+    new Float32Array(m.buffer, m.out, count * 6).set(bounds.subarray(0, count * 6)); m.run.load(m.out, LEAVES, count); grow(m, primitiveCost, scale, maxLeaf, better); return write(m, [0], count);
   }
   return { ...kernel, halves, tree, pack, build };
 }

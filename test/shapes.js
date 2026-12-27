@@ -23,6 +23,26 @@ export function plane(n) {
   return { positions: Float32Array.from(positions) };
 }
 
+/** Long thin triangles at every angle, `edge` wide. Next to nothing in their boxes, for the option `split`. */
+export function needles(count, seed = 1, edge = 0.004) {
+  const r = random(seed), positions = new Float32Array(count * 9);
+  for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) { const a = r(), b = r(); positions[i * 9 + k] = a; positions[i * 9 + 3 + k] = b; positions[i * 9 + 6 + k] = b + (r() - 0.5) * edge; }
+  return { positions };
+}
+
+/** A closed surface of nothing but such triangles: the sphere pulled long along a diagonal. */
+export function spindle(rings, stretch = 40) {
+  const g = sphere(rings), p = g.positions; for (let i = 0; i < p.length; i += 3) { const s = (p[i] + p[i + 1] + p[i + 2]) / 3 * stretch; for (let k = 0; k < 3; k++) p[i + k] += s; } return g;
+}
+
+/** Large walls with small triangles between them: what halving from the top does badly, for the option `optimize`. */
+export function rooms(walls, count, seed = 1) {
+  const r = random(seed), p = [];
+  for (let i = 0; i < walls; i++) { const c = [r(), r(), r()], u = (i + 1) % 3, v = (i + 2) % 3, e = 0.1 + r() * 0.4; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { const q = c.slice(); q[u] += a * e; q[v] += b * e; p.push(...q); } }
+  for (let i = 0; i < count; i++) { const c = [r(), r(), r()]; for (let k = 0; k < 9; k++) p.push(c[k % 3] + (r() - 0.5) * 0.02); }
+  return { positions: Float32Array.from(p) };
+}
+
 /** Column-major matrix: random rotation, scale (possibly mirrored) and position. */
 export function matrix(r, spread) {
   const q = [r() - 0.5, r() - 0.5, r() - 0.5, r() - 0.5], l = Math.hypot(...q), [x, y, z, w] = q.map(v => v / l), s = [0, 1, 2].map(() => (0.3 + r()) * (r() < 0.2 ? -1 : 1));

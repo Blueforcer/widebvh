@@ -9,6 +9,7 @@
  * workers. That also is why there is no import here and why constants are repeated instead of shared.
  *
  * 1. `grow`     binary tree down to single primitives. Every split for small nodes, 16 bins per axis for the rest.
+ *    `replant`  if asked for: nodes in the wrong place move to where they cost least.
  * 2. `collapse` cheapest way to turn it into nodes with up to eight children (dynamic programming, Ylitie et al.
  *               2017, section 4.2). It also decides which subtrees become leaves with two or three primitives.
  * 3. `pack`     80-byte nodes: a common origin, one exponent per axis, 8 bits per child box side.
@@ -130,6 +131,60 @@ export function createKernel() {
   const treeOf = (leaves, boxes, nodes, used) => ({ leaves, boxes, nodes, used, numbers: new Uint32Array(leaves.buffer, leaves.byteOffset, leaves.length), costs: new Float32Array(nodes.buffer, nodes.byteOffset, nodes.length), plans: new Uint8Array(nodes.buffer, nodes.byteOffset, nodes.byteLength) });
 
   /**
+   * `grow` splits from the top down and never comes back to an early split that turned out bad. This takes the largest
+   * nodes out, one after the other, and puts each where it costs least (after Bittner, Hapala and Havran 2013). The area
+   * that a node adds to all nodes above it is its cost, and the search leaves out every branch that cannot win any more.
+   *
+   * It needs the whole tree in one place. Everything is 64 bits wide here, there is no second version of it in C.
+   */
+  function replant(tree) {
+    const SHARE = 0.02, ROUNDS = 3, ROOM = 4096, { nodes, boxes, leaves, numbers, used: inner } = tree, count = inner + 1, all = inner + count;
+    // One numbering for both: nodes 0 to inner - 1, then the leaves. Boxes with six values each
+    const box = new Float32Array(all * 6), left = new Int32Array(inner), right = new Int32Array(inner), above = new Int32Array(all).fill(-1), of = x => x < 0 ? inner + ~x : x;
+    const take = (from, i, x) => { for (let k = 0; k < 3; k++) { box[x * 6 + k] = from[i * 8 + k]; box[x * 6 + 3 + k] = from[i * 8 + 4 + k]; } };
+    for (let x = 0; x < inner; x++) { left[x] = of(nodes[x * WIDE]); right[x] = of(nodes[x * WIDE + 1]); above[left[x]] = above[right[x]] = x; take(boxes, x, x); } for (let i = 0; i < count; i++) take(leaves, i, inner + i);
+    const own = x => { const o = x * 6, a = box[o + 3] - box[o], b = box[o + 4] - box[o + 1], c = box[o + 5] - box[o + 2]; return a * b + b * c + c * a; }, beside = x => { const p = above[x]; return left[p] === x ? right[p] : left[p]; };
+    const both = (x, y) => { const o = x * 6, p = y * 6, a = Math.max(box[o + 3], box[p + 3]) - Math.min(box[o], box[p]), b = Math.max(box[o + 4], box[p + 4]) - Math.min(box[o + 1], box[p + 1]), c = Math.max(box[o + 5], box[p + 5]) - Math.min(box[o + 2], box[p + 2]); return a * b + b * c + c * a; };
+    /** Boxes from x upwards, as far as they change. */
+    const fit = x => { for (let same = false; x >= 0 && !same; x = above[x]) { const o = x * 6, p = left[x] * 6, q = right[x] * 6; same = true; for (let k = 0; k < 3; k++) { const a = Math.min(box[p + k], box[q + k]), b = Math.max(box[p + 3 + k], box[q + 3 + k]); if (a !== box[o + k] || b !== box[o + 3 + k]) { same = false; box[o + k] = a; box[o + 3 + k] = b; } } } };
+
+    const gains = new Float64Array(ROOM), open = new Int32Array(ROOM), hull = new Float64Array(6);
+    /** The best new neighbour for x, or -1. Climbs from its place to the root and looks into the other branch at every step. `gain`: what the nodes on the way up save without x. */
+    const find = x => {
+      const size = own(x), home = above[x], old = beside(x); let best = 0, goal = -1, gain = own(home), side = old, turn = home; for (let k = 0; k < 6; k++) hull[k] = box[side * 6 + k];
+      for (;;) {
+        gains[0] = gain; open[0] = side;
+        for (let n = 1; n;) { const g = gains[--n], y = open[n]; if (g - size <= best) continue; const rest = g - both(y, x); if (rest > best) { best = rest; goal = y; } if (y < inner && n < ROOM - 2) { const next = rest + own(y); gains[n] = next; open[n++] = left[y]; gains[n] = next; open[n++] = right[y]; } }
+        if (turn !== home) { for (let k = 0; k < 3; k++) { hull[k] = Math.min(hull[k], box[side * 6 + k]); hull[3 + k] = Math.max(hull[3 + k], box[side * 6 + 3 + k]); } const a = hull[3] - hull[0], b = hull[4] - hull[1], c = hull[5] - hull[2]; gain += own(turn) - (a * b + b * c + c * a); }
+        if (above[turn] < 0) return goal === old || goal === home ? -1 : goal; side = beside(turn); turn = above[turn];
+      }
+    };
+    /** Its parent moves along with x and becomes what joins it to the new neighbour. */
+    const move = (x, to) => {
+      const p = above[x], s = beside(x), g = above[p]; if (left[g] === p) left[g] = s; else right[g] = s; above[s] = g;
+      const q = above[to]; if (left[q] === to) left[q] = p; else right[q] = p; above[p] = q; left[p] = to; right[p] = x; above[to] = above[x] = p;
+      // p is under other nodes now. Even if its box comes out as before they have to grow, so nothing may count as the same here
+      box[p * 6] = NaN; fit(p); fit(g);
+    };
+    const size = new Float64Array(all);
+    for (let round = 0; round < ROUNDS; round++) {
+      for (let x = 0; x < all; x++) size[x] = own(x); const least = size.slice().sort()[all - Math.ceil(all * SHARE)], list = []; for (let x = 1; x < all; x++) if (size[x] >= least) list.push(x);
+      list.sort((a, b) => size[b] - size[a]); for (const x of list) { if (above[above[x]] < 0) continue; const to = find(x); if (to >= 0 && above[to] >= 0) move(x, to); }
+    }
+
+    // Back to where everything came from: parents before their children, leaves in the order of the tree
+    const order = new Int32Array(inner), place = new Int32Array(inner), below = new Int32Array(all).fill(1), first = new Int32Array(all), stack = [0]; let n = 0;
+    while (stack.length) { const x = stack.pop(); place[x] = n; order[n++] = x; if (right[x] < inner) stack.push(right[x]); if (left[x] < inner) stack.push(left[x]); }
+    for (let i = inner - 1; i >= 0; i--) { const x = order[i]; below[x] = below[left[x]] + below[right[x]]; }
+    for (let i = 0; i < inner; i++) {
+      const x = order[i], l = left[x], r = right[x], w = i * WIDE; first[l] = first[x]; first[r] = first[x] + below[l]; nodes.fill(0, w, w + WIDE); nodes[w] = l < inner ? place[l] : ~first[l]; nodes[w + 1] = r < inner ? place[r] : ~first[r]; nodes[w + 2] = first[x]; nodes[w + 3] = below[x];
+      for (let k = 0; k < 3; k++) { boxes[i * 8 + k] = box[x * 6 + k]; boxes[i * 8 + 4 + k] = box[x * 6 + 3 + k]; }
+    }
+    const old = numbers.slice(); for (let i = 0; i < count; i++) for (let k = 0, o = first[inner + i] * 8; k < 8; k++) numbers[o + k] = old[i * 8 + k];
+    return tree;
+  }
+
+  /**
    * The price i of a node is that of its subtree if it may occupy up to i + 1 of its parent's eight slots, in units of
    * "area times one node visit". `scale` is one over the area of the whole scene. Byte j of the plan says how many of j
    * slots go to the left child, 0 if fewer do as well. Byte 0 is that division for the subtree as a node of its own,
@@ -160,7 +215,7 @@ export function createKernel() {
   const firstLeaf = ({ nodes }, x) => x < 0 ? ~x : nodes[x * WIDE + 2];
 
   /** The whole tree over some leaves, two at least. */
-  const tree = (leaves, primitiveCost, scale, maxLeaf = MAX_LEAF) => collapse(grow(leaves, leaves.length / 8), primitiveCost, scale, maxLeaf);
+  const tree = (leaves, primitiveCost, scale, maxLeaf = MAX_LEAF, better = false) => { const t = grow(leaves, leaves.length / 8); return collapse(better ? replant(t) : t, primitiveCost, scale, maxLeaf); };
   const SIDES = [0, 1, 2, 4, 5, 6];
   /** What a tree costs its parent, for 1 to 7 slots, and its box. */
   const summary = ({ costs, boxes }) => ({ cost: Array.from(costs.subarray(COST, COST + 7)), box: SIDES.map(k => boxes[k]) });
@@ -251,15 +306,15 @@ export function createKernel() {
     return { nodes: out.words.slice(0, nodes * 20), nodeCount: nodes, order: result };
   }
 
-  /** Whole build in one go. `bounds` is not changed. */
-  function build(bounds, count, primitiveCost, scale, maxLeaf) {
+  /** Whole build in one go. `bounds` is not changed. `better`: with `replant`. */
+  function build(bounds, count, primitiveCost, scale, maxLeaf, better) {
     if (!count) return { nodes: new Uint32Array(20), nodeCount: 1, order: new Uint32Array(0) };
     if (count === 1) { const out = views(new Uint32Array(20)); childBoxes.set(bounds.subarray(0, 6)); writeNode(out, 0, bounds.slice(0, 6), 1, [1], 1, 0); return { nodes: out.words, nodeCount: 1, order: new Uint32Array(1) }; }
-    return pack(tree(load(bounds, count), primitiveCost, scale, maxLeaf), [0]);
+    return pack(tree(load(bounds, count), primitiveCost, scale, maxLeaf, better), [0]);
   }
 
   /** Two halves of some leaves, each in memory of its own so that it can be moved to another thread. */
   const halves = leaves => { const mid = split(leaves, 0, leaves.length / 8) * 8; return [leaves.slice(0, mid), leaves.slice(mid)]; };
 
-  return { load, halves, treeOf, tree, summary, offer, pack, build, writeNode, quantise, views, slots, childBoxes };
+  return { load, halves, treeOf, replant, tree, summary, offer, pack, build, writeNode, quantise, views, slots, childBoxes };
 }

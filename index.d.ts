@@ -18,8 +18,23 @@ export interface BuildOptions {
    * Without it the library decides: workers from 60,000 primitives on, four at first, at most twelve.
    */
   workers?: number;
+  /**
+   * Afterwards move badly placed nodes to where they cost least. Three to four times the build time, in one worker, since
+   * that takes the whole tree in one place. Worth it for buildings and where long things lie across each other: up to a
+   * fifth less time for rays. Finely meshed surfaces gain nothing. Default false.
+   */
+  optimize?: boolean;
   /** For Node (`createNodeWorker` of `widebvh/node`), or for pages whose security policy forbids blob workers. */
   createWorker?: () => WorkerLike;
+}
+
+export interface MeshOptions extends BuildOptions {
+  /**
+   * Put long thin triangles that lie askew into the tree in up to 16 pieces: about this share of entries is added, 0.3
+   * makes three tenths more. Rays hit what they hit without it, only sooner: struts, cables and grass blades leave most
+   * of their boxes empty. Every piece costs 48 bytes and its part of the tree. 0 to 15, default 0.
+   */
+  split?: number;
 }
 
 export interface WorkerLike {
@@ -42,7 +57,7 @@ export interface Bvh {
 export interface BvhMesh extends Bvh {
   /** `TRIANGLE_WORDS` words for each triangle, in the order of the tree. */
   triangles: Uint32Array;
-  /** Triangles without area are left out, so this can be less than you passed. */
+  /** Entries of the tree. Triangles without area are left out, so this can be less than you passed. With `split` it is more, some triangles then appear several times. */
   triangleCount: number;
   /** Lowest corner, highest corner. */
   bounds: [number, number, number, number, number, number] | number[];
@@ -52,14 +67,14 @@ export const NODE_WORDS: 20;
 export const TRIANGLE_WORDS: 12;
 
 /** Build a tree over triangles. */
-export function buildMesh(geometry: Geometry, options: BuildOptions & { workers: 0 }): BvhMesh;
-export function buildMesh(geometry: Geometry, options?: BuildOptions): Promise<BvhMesh>;
+export function buildMesh(geometry: Geometry, options: MeshOptions & { workers: 0 }): BvhMesh;
+export function buildMesh(geometry: Geometry, options?: MeshOptions): Promise<BvhMesh>;
 
 /** Build a tree over anything that has a box. `bounds` holds lowest and highest corner, six numbers per primitive. */
 export function buildBVH(bounds: Float32Array, count: number | undefined, options: BuildOptions & { workers: 0 }): Bvh;
 export function buildBVH(bounds: Float32Array, count?: number, options?: BuildOptions): Promise<Bvh>;
 
-/** Move a mesh to new corners without building it again. Same triangles, same tree, new boxes. Changes `mesh` and returns it. */
+/** Move a mesh to new corners without building it again. Same triangles, same tree, new boxes. Changes `mesh` and returns it. Pieces made by `split` get the box of the whole triangle, so do without that option here. */
 export function refitMesh(mesh: BvhMesh, geometry: Geometry): BvhMesh;
 
 /** The boxes `buildMesh` builds over, and the numbers of the triangles they belong to. */
